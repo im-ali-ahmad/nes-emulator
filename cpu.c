@@ -518,7 +518,7 @@ static void las(NesCPU *c, u16 addr) {
 
 static void lxa(NesCPU *c, u16 addr) {
 	u8 value = read(c, addr);
-	c->a = c->x = (c->a | 0xEE) & value;
+	c->a = c->x = value;
 	set_zn(c, c->a);
 }
 
@@ -543,11 +543,21 @@ static void ahx(NesCPU *c, u16 addr) {
 }
 
 static void shx(NesCPU *c, u16 addr) {
-	write(c, addr, c->x & ((addr >> 8) + 1));
+	u8 value = c->x & ((addr >> 8) + 1);
+
+	if ((addr & 0xFF) < (c->y & 0xFF))
+		addr = (value << 8) | (addr & 0xFF);
+
+	write(c, addr, value);
 }
 
 static void shy(NesCPU *c, u16 addr) {
-	write(c, addr, c->y & ((addr >> 8) + 1));
+	u8 value = c->y & ((addr >> 8) + 1);
+
+	if ((addr & 0xFF) < (c->x & 0xFF))
+		addr = (value << 8) | (addr & 0xFF);
+
+	write(c, addr, value);
 }
 
 static void tas(NesCPU *c, u16 addr) {
