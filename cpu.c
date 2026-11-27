@@ -176,6 +176,11 @@ static u16 imm(NesCPU *c, bool _) {
 	return c->pc++;
 }
 
+static u16 imn(NesCPU *c, bool _) {
+	read(c, c->pc++);
+	return 0;
+}
+
 static u16 imp(NesCPU *c, bool _) {
 	read(c, c->pc);
 	return 0;
@@ -462,75 +467,389 @@ static void bvs(NesCPU *c, u16 addr) {
 		execute_branch(c, (i8)addr);
 }
 
-static void cmp(NesCPU *c, u16 addr) {}
-static void cpx(NesCPU *c, u16 addr) {}
-static void cpy(NesCPU *c, u16 addr) {}
+static void cmp(NesCPU *c, u16 addr) {
+	u8 value	= read(c, addr);
+	u8 result = c->a - value;
 
-static void lda(NesCPU *c, u16 addr) {}
-static void ldx(NesCPU *c, u16 addr) {}
-static void ldy(NesCPU *c, u16 addr) {}
-static void lax(NesCPU *c, u16 addr) {}
-static void las(NesCPU *c, u16 addr) {}
-static void lxa(NesCPU *c, u16 addr) {}
+	set_flag(c, C, c->a >= value);
+	set_zn(c, result);
+}
 
-static void sta(NesCPU *c, u16 addr) {}
-static void stx(NesCPU *c, u16 addr) {}
-static void sty(NesCPU *c, u16 addr) {}
-static void sax(NesCPU *c, u16 addr) {}
-static void ahx(NesCPU *c, u16 addr) {}
-static void shx(NesCPU *c, u16 addr) {}
-static void shy(NesCPU *c, u16 addr) {}
-static void tas(NesCPU *c, u16 addr) {}
+static void cpx(NesCPU *c, u16 addr) {
+	u8 value	= read(c, addr);
+	u8 result = c->x - value;
 
-static void inc(NesCPU *c, u16 addr) {}
-static void dec(NesCPU *c, u16 addr) {}
-static void inx(NesCPU *c, u16 addr) {}
-static void iny(NesCPU *c, u16 addr) {}
-static void dex(NesCPU *c, u16 addr) {}
-static void dey(NesCPU *c, u16 addr) {}
+	set_flag(c, C, c->x >= value);
+	set_zn(c, result);
+}
 
-static void bit(NesCPU *c, u16 addr) {}
+static void cpy(NesCPU *c, u16 addr) {
+	u8 value	= read(c, addr);
+	u8 result = c->y - value;
 
-static void tax(NesCPU *c, u16 addr) {}
-static void tay(NesCPU *c, u16 addr) {}
-static void tsx(NesCPU *c, u16 addr) {}
-static void txa(NesCPU *c, u16 addr) {}
-static void txs(NesCPU *c, u16 addr) {}
-static void tya(NesCPU *c, u16 addr) {}
+	set_flag(c, C, c->y >= value);
+	set_zn(c, result);
+}
 
-static void pha(NesCPU *c, u16 addr) {}
-static void php(NesCPU *c, u16 addr) {}
-static void pla(NesCPU *c, u16 addr) {}
-static void plp(NesCPU *c, u16 addr) {}
+static void lda(NesCPU *c, u16 addr) {
+	c->a = read(c, addr);
+	set_zn(c, c->a);
+}
 
-static void clc(NesCPU *c, u16 addr) {}
-static void cld(NesCPU *c, u16 addr) {}
-static void cli(NesCPU *c, u16 addr) {}
-static void clv(NesCPU *c, u16 addr) {}
-static void sec(NesCPU *c, u16 addr) {}
-static void sed(NesCPU *c, u16 addr) {}
-static void sei(NesCPU *c, u16 addr) {}
+static void ldx(NesCPU *c, u16 addr) {
+	c->x = read(c, addr);
+	set_zn(c, c->x);
+}
 
-static void brk(NesCPU *c, u16 addr) {}
-static void jmp(NesCPU *c, u16 addr) {}
-static void jsr(NesCPU *c, u16 addr) {}
-static void rti(NesCPU *c, u16 addr) {}
-static void rts(NesCPU *c, u16 addr) {}
+static void ldy(NesCPU *c, u16 addr) {
+	c->y = read(c, addr);
+	set_zn(c, c->y);
+}
+
+static void lax(NesCPU *c, u16 addr) {
+	c->a = c->x = read(c, addr);
+	set_zn(c, c->a);
+}
+
+static void las(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr) & c->sp;
+	c->a = c->x = c->sp = value;
+	set_zn(c, value);
+}
+
+static void lxa(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr);
+	c->a = c->x = (c->a | 0xEE) & value;
+	set_zn(c, c->a);
+}
+
+static void sta(NesCPU *c, u16 addr) {
+	write(c, addr, c->a);
+}
+
+static void stx(NesCPU *c, u16 addr) {
+	write(c, addr, c->x);
+}
+
+static void sty(NesCPU *c, u16 addr) {
+	write(c, addr, c->y);
+}
+
+static void sax(NesCPU *c, u16 addr) {
+	write(c, addr, c->a & c->x);
+}
+
+static void ahx(NesCPU *c, u16 addr) {
+	write(c, addr, c->a & c->x & ((addr >> 8) + 1));
+}
+
+static void shx(NesCPU *c, u16 addr) {
+	write(c, addr, c->x & ((addr >> 8) + 1));
+}
+
+static void shy(NesCPU *c, u16 addr) {
+	write(c, addr, c->y & ((addr >> 8) + 1));
+}
+
+static void tas(NesCPU *c, u16 addr) {
+	c->sp = c->a & c->x;
+	write(c, addr, c->sp & ((addr >> 8) + 1));
+}
+
+static void inc(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr);
+	write(c, addr, value);
+	value++;
+	write(c, addr, value);
+	set_zn(c, value);
+}
+
+static void dec(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr);
+	write(c, addr, value);
+	value--;
+	write(c, addr, value);
+	set_zn(c, value);
+}
+
+static void inx(NesCPU *c, u16 addr) {
+	c->x++;
+	set_zn(c, c->x);
+}
+
+static void iny(NesCPU *c, u16 addr) {
+	c->y++;
+	set_zn(c, c->y);
+}
+
+static void dex(NesCPU *c, u16 addr) {
+	c->x--;
+	set_zn(c, c->x);
+}
+
+static void dey(NesCPU *c, u16 addr) {
+	c->y--;
+	set_zn(c, c->y);
+}
+
+static void bit(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr);
+
+	set_flag(c, Z, (c->a & value) == 0);
+	set_flag(c, V, value & 0x40);
+	set_flag(c, N, value & 0x80);
+}
+
+static void tax(NesCPU *c, u16 addr) {
+	c->x = c->a;
+	set_zn(c, c->x);
+}
+
+static void tay(NesCPU *c, u16 addr) {
+	c->y = c->a;
+	set_zn(c, c->y);
+}
+
+static void tsx(NesCPU *c, u16 addr) {
+	c->x = c->sp;
+	set_zn(c, c->x);
+}
+
+static void txa(NesCPU *c, u16 addr) {
+	c->a = c->x;
+	set_zn(c, c->a);
+}
+
+static void txs(NesCPU *c, u16 addr) {
+	c->sp = c->x;
+}
+
+static void tya(NesCPU *c, u16 addr) {
+	c->a = c->y;
+	set_zn(c, c->a);
+}
+
+static void pha(NesCPU *c, u16 addr) {
+	read(c, c->pc);
+	push(c, c->a);
+}
+
+static void php(NesCPU *c, u16 addr) {
+	read(c, c->pc);
+	push(c, c->p | B | U);
+}
+
+static void pla(NesCPU *c, u16 addr) {
+	read(c, c->pc);
+	dummy_stack(c);
+	c->a = pull(c);
+	set_zn(c, c->a);
+}
+
+static void plp(NesCPU *c, u16 addr) {
+	read(c, c->pc);
+	dummy_stack(c);
+	c->p = (pull(c) & ~B) | U;
+}
+
+static void clc(NesCPU *c, u16 addr) {
+	set_flag(c, C, false);
+}
+
+static void cld(NesCPU *c, u16 addr) {
+	set_flag(c, D, false);
+}
+
+static void cli(NesCPU *c, u16 addr) {
+	set_flag(c, I, false);
+}
+
+static void clv(NesCPU *c, u16 addr) {
+	set_flag(c, V, false);
+}
+
+static void sec(NesCPU *c, u16 addr) {
+	set_flag(c, C, true);
+}
+
+static void sed(NesCPU *c, u16 addr) {
+	set_flag(c, D, true);
+}
+
+static void sei(NesCPU *c, u16 addr) {
+	set_flag(c, I, true);
+}
+
+static void brk(NesCPU *c, u16 addr) {
+	read(c, c->pc++);
+	push(c, c->pc >> 8);
+	push(c, c->pc & 0xFF);
+	push(c, c->p | B | U);
+	set_flag(c, I, true);
+
+	c->pc = read(c, 0xFFFE);
+	c->pc |= (u16)read(c, 0xFFFF) << 8;
+}
+
+static void jmp(NesCPU *c, u16 addr) {
+	c->pc = addr;
+}
+
+static void jsr(NesCPU *c, u16 addr) {
+	u8	lo	= read(c, addr);
+	u16 ret = c->pc - 1;
+
+	dummy_stack(c);
+	push(c, ret >> 8);
+	push(c, ret & 0xFF);
+
+	u8 hi = read(c, c->pc++);
+	c->pc = ((u16)hi << 8) | lo;
+}
+
+static void rti(NesCPU *c, u16 addr) {
+	read(c, c->pc);
+	dummy_stack(c);
+
+	c->p	= (pull(c) & ~B) | U;
+	u8 lo = pull(c);
+	u8 hi = pull(c);
+
+	c->pc = ((u16)hi << 8) | lo;
+}
+
+static void rts(NesCPU *c, u16 addr) {
+	read(c, c->pc);
+	dummy_stack(c);
+
+	u8 lo = pull(c);
+	u8 hi = pull(c);
+
+	c->pc = ((u16)hi << 8) | lo;
+	read(c, c->pc++);
+}
 
 static void nop(NesCPU *c, u16 addr) {}
 
-static void dcp(NesCPU *c, u16 addr) {}
-static void isc(NesCPU *c, u16 addr) {}
-static void slo(NesCPU *c, u16 addr) {}
-static void rla(NesCPU *c, u16 addr) {}
-static void sre(NesCPU *c, u16 addr) {}
-static void rra(NesCPU *c, u16 addr) {}
+static void dcp(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr);
+	write(c, addr, value);
+	value--;
+	write(c, addr, value);
 
-static void anc(NesCPU *c, u16 addr) {}
-static void alr(NesCPU *c, u16 addr) {}
-static void arr(NesCPU *c, u16 addr) {}
-static void axs(NesCPU *c, u16 addr) {}
-static void xaa(NesCPU *c, u16 addr) {}
+	u8 result = c->a - value;
+	set_flag(c, C, c->a >= value);
+	set_zn(c, result);
+}
+
+static void isc(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr);
+	write(c, addr, value);
+	value++;
+	write(c, addr, value);
+
+	u16 result	= (u16)c->a - value - !get_flag(c, C);
+	u8	result8 = (u8)result;
+
+	set_flag(c, C, result < 0x100);
+	set_flag(c, V, ((c->a ^ result8) & (c->a ^ value) & 0x80) != 0);
+
+	c->a = result8;
+	set_zn(c, result8);
+}
+
+static void slo(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr);
+	write(c, addr, value);
+
+	set_flag(c, C, value & 0x80);
+	value <<= 1;
+	write(c, addr, value);
+
+	c->a |= value;
+	set_zn(c, c->a);
+}
+
+static void rla(NesCPU *c, u16 addr) {
+	u8	 value = read(c, addr);
+	bool carry = get_flag(c, C);
+	write(c, addr, value);
+
+	set_flag(c, C, value & 0x80);
+	value = (value << 1) | carry;
+	write(c, addr, value);
+
+	c->a &= value;
+	set_zn(c, c->a);
+}
+
+static void sre(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr);
+	write(c, addr, value);
+
+	set_flag(c, C, value & 0x01);
+	value >>= 1;
+	write(c, addr, value);
+
+	c->a ^= value;
+	set_zn(c, c->a);
+}
+
+static void rra(NesCPU *c, u16 addr) {
+	u8	 value = read(c, addr);
+	bool carry = get_flag(c, C);
+	write(c, addr, value);
+
+	set_flag(c, C, value & 0x01);
+	value = (value >> 1) | (carry << 7);
+	write(c, addr, value);
+
+	u16 result	= (u16)c->a + value + get_flag(c, C);
+	u8	result8 = (u8)result;
+
+	set_flag(c, C, result > 0xFF);
+	set_flag(c, V, (~(c->a ^ value) & (c->a ^ result8) & 0x80) != 0);
+
+	c->a = result8;
+	set_zn(c, result8);
+}
+
+static void anc(NesCPU *c, u16 addr) {
+	c->a &= read(c, addr);
+	set_zn(c, c->a);
+	set_flag(c, C, c->a & 0x80);
+}
+
+static void alr(NesCPU *c, u16 addr) {
+	c->a &= read(c, addr);
+	set_flag(c, C, c->a & 0x01);
+	c->a >>= 1;
+	set_zn(c, c->a);
+}
+
+static void arr(NesCPU *c, u16 addr) {
+	u8	 value = c->a & read(c, addr);
+	bool carry = get_flag(c, C);
+
+	c->a = (value >> 1) | (carry << 7);
+	set_zn(c, c->a);
+	set_flag(c, C, c->a & 0x40);
+	set_flag(c, V, ((c->a >> 6) ^ (c->a >> 5)) & 1);
+}
+
+static void axs(NesCPU *c, u16 addr) {
+	u8 value	= read(c, addr);
+	u8 result = (c->a & c->x) - value;
+
+	set_flag(c, C, (c->a & c->x) >= value);
+	c->x = result;
+	set_zn(c, c->x);
+}
+
+static void xaa(NesCPU *c, u16 addr) {
+	c->a = (c->a | 0xEE) & c->x & read(c, addr);
+	set_zn(c, c->a);
+}
 
 static void kil(NesCPU *c, u16 addr) {
 	c->jammed = true;
@@ -575,7 +894,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{abx, ora, false},
 	{abx, asl, true },
 	{abx, slo, true },
-	{ab0, jsr, false},
+	{imm, jsr, false},
 	{idx, ana, false},
 	{imp, kil, false},
 	{idx, rla, false},
@@ -671,16 +990,16 @@ static const OPCode OPCODE_MAP[256] = {
 	{abx, adc, false},
 	{abx, ror, true },
 	{abx, rra, true },
-	{imm, nop, false},
+	{imn, nop, false},
 	{idx, sta, false},
-	{imm, nop, false},
+	{imn, nop, false},
 	{idx, sax, false},
 	{zp0, sty, false},
 	{zp0, sta, false},
 	{zp0, stx, false},
 	{zp0, sax, false},
 	{imp, dey, false},
-	{imm, nop, false},
+	{imn, nop, false},
 	{imp, txa, false},
 	{imm, xaa, false},
 	{ab0, sty, false},
@@ -737,7 +1056,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{aby, lax, false},
 	{imm, cpy, false},
 	{idx, cmp, false},
-	{imm, nop, false},
+	{imn, nop, false},
 	{idx, dcp, false},
 	{zp0, cpy, false},
 	{zp0, cmp, false},
@@ -769,7 +1088,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{abx, dcp, true },
 	{imm, cpx, false},
 	{idx, sbc, false},
-	{imm, nop, false},
+	{imn, nop, false},
 	{idx, isc, false},
 	{zp0, cpx, false},
 	{zp0, sbc, false},
