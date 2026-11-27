@@ -5,14 +5,13 @@
 
 typedef void (*ClockMemory)(GlobalMemory *memory);
 
-typedef struct NesCPU
-{
+typedef struct NesCPU {
 	u64 steps;
 
 	GlobalMemory *memory;
-	ReadMemory	  read;
-	WriteMemory	  write;
-	ClockMemory	  clock;
+	ReadMemory		read;
+	WriteMemory		write;
+	ClockMemory		clock;
 
 	u16 pc;
 	u8	sp;
@@ -38,6 +37,6 @@ typedef struct NesCPU
 } NesCPU;
 
 NesCPU *NesCPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write, ClockMemory clock);
-void	NesCPU_execute(NesCPU *cpu);
+void		NesCPU_execute(NesCPU *cpu);
 
 #endif

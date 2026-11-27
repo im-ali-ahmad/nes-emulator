@@ -1,34 +1,19 @@
 BasedOnStyle: LLVM
-
 Language: Cpp
 Standard: c++23
 
-IndentWidth: 4
-TabWidth: 4
+IndentWidth: 2
+TabWidth: 2
 UseTab: Always
 
 ColumnLimit: 100
 
-BreakBeforeBraces: Allman
-BraceWrapping:
-  AfterCaseLabel: false
-  AfterClass: true
-  AfterControlStatement: Always
-  AfterEnum: true
-  AfterFunction: true
-  AfterNamespace: true
-  AfterStruct: true
-  AfterUnion: true
-  BeforeCatch: true
-  BeforeElse: true
-  BeforeLambdaBody: true
-  BeforeWhile: true
-  IndentBraces: false
+BreakBeforeBraces: Attach
 
 AllowShortBlocksOnASingleLine: Never
 AllowShortCaseLabelsOnASingleLine: false
-AllowShortEnumsOnASingleLine: false
-AllowShortFunctionsOnASingleLine: None
+AllowShortEnumsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: Inline
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 
@@ -36,7 +21,6 @@ BreakBeforeBinaryOperators: None
 BreakBeforeTernaryOperators: true
 BreakConstructorInitializers: BeforeComma
 
-AlignAfterOpenBracket: Align
 AlignArrayOfStructures: Left
 AlignConsecutiveAssignments:
   Enabled: true
@@ -51,9 +35,10 @@ AlignTrailingComments:
   Kind: Always
   OverEmptyLines: 1
 
-BinPackArguments: false
 BinPackParameters: false
-BinPackLongBracedList: false
+BinPackArguments: false
+AlignAfterOpenBracket: Align
+ContinuationIndentWidth: 2
 
 DerivePointerAlignment: false
 PointerAlignment: Right
