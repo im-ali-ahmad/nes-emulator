@@ -122,7 +122,8 @@ int main() {
 			return 1;
 		}
 
-		printf("PC=%04X OP=%02X A=%02X X=%02X Y=%02X SP=%02X P=%02X CYC=%u\n",
+		printf("%04u: PC=%04X OP=%02X A=%02X X=%02X Y=%02X SP=%02X P=%02X CYC=%u\n",
+					 i + 1,
 					 log.pc,
 					 log.op,
 					 log.a,
@@ -135,6 +136,7 @@ int main() {
 		last_op = log.op;
 	}
 
+	printf("\n== == == NESTEST RESULT PASSED == == ==\n");
 	free(cpu);
 	return 0;
 }

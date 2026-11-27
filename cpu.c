@@ -176,14 +176,13 @@ static u16 imm(NesCPU *c, bool _) {
 	return c->pc++;
 }
 
-static u16 imn(NesCPU *c, bool _) {
-	read(c, c->pc++);
-	return 0;
-}
-
 static u16 imp(NesCPU *c, bool _) {
 	read(c, c->pc);
 	return 0;
+}
+
+static u16 ipn(NesCPU *c, bool _) {
+	return c->pc;
 }
 
 static u16 acc(NesCPU *c, bool _) {
@@ -191,7 +190,7 @@ static u16 acc(NesCPU *c, bool _) {
 }
 
 static u16 rel(NesCPU *c, bool _) {
-	return c->pc + read(c, c->pc++);
+	return read(c, c->pc++);
 }
 
 static u16 zp0(NesCPU *c, bool _) {
@@ -630,24 +629,20 @@ static void tya(NesCPU *c, u16 addr) {
 }
 
 static void pha(NesCPU *c, u16 addr) {
-	read(c, c->pc);
 	push(c, c->a);
 }
 
 static void php(NesCPU *c, u16 addr) {
-	read(c, c->pc);
 	push(c, c->p | B | U);
 }
 
 static void pla(NesCPU *c, u16 addr) {
-	read(c, c->pc);
 	dummy_stack(c);
 	c->a = pull(c);
 	set_zn(c, c->a);
 }
 
 static void plp(NesCPU *c, u16 addr) {
-	read(c, c->pc);
 	dummy_stack(c);
 	c->p = (pull(c) & ~B) | U;
 }
@@ -697,7 +692,7 @@ static void jmp(NesCPU *c, u16 addr) {
 
 static void jsr(NesCPU *c, u16 addr) {
 	u8	lo	= read(c, addr);
-	u16 ret = c->pc - 1;
+	u16 ret = c->pc;
 
 	dummy_stack(c);
 	push(c, ret >> 8);
@@ -708,7 +703,6 @@ static void jsr(NesCPU *c, u16 addr) {
 }
 
 static void rti(NesCPU *c, u16 addr) {
-	read(c, c->pc);
 	dummy_stack(c);
 
 	c->p	= (pull(c) & ~B) | U;
@@ -719,17 +713,18 @@ static void rti(NesCPU *c, u16 addr) {
 }
 
 static void rts(NesCPU *c, u16 addr) {
-	read(c, c->pc);
 	dummy_stack(c);
 
 	u8 lo = pull(c);
 	u8 hi = pull(c);
 
-	c->pc = ((u16)hi << 8) | lo;
-	read(c, c->pc++);
+	c->pc = (((u16)hi << 8) | lo) + 1;
+	read(c, c->pc);
 }
 
-static void nop(NesCPU *c, u16 addr) {}
+static void nop(NesCPU *c, u16 addr) {
+	read(c, addr);
+}
 
 static void dcp(NesCPU *c, u16 addr) {
 	u8 value = read(c, addr);
@@ -888,7 +883,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{zpx, slo, false},
 	{imp, clc, false},
 	{aby, ora, false},
-	{imp, nop, false},
+	{ipn, nop, false},
 	{aby, slo, true },
 	{abx, nop, false},
 	{abx, ora, false},
@@ -920,7 +915,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{zpx, rla, false},
 	{imp, sec, false},
 	{aby, ana, false},
-	{imp, nop, false},
+	{ipn, nop, false},
 	{aby, rla, true },
 	{abx, nop, false},
 	{abx, ana, false},
@@ -952,7 +947,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{zpx, sre, false},
 	{imp, cli, false},
 	{aby, eor, false},
-	{imp, nop, false},
+	{ipn, nop, false},
 	{aby, sre, true },
 	{abx, nop, false},
 	{abx, eor, false},
@@ -984,22 +979,22 @@ static const OPCode OPCODE_MAP[256] = {
 	{zpx, rra, false},
 	{imp, sei, false},
 	{aby, adc, false},
-	{imp, nop, false},
+	{ipn, nop, false},
 	{aby, rra, true },
 	{abx, nop, false},
 	{abx, adc, false},
 	{abx, ror, true },
 	{abx, rra, true },
-	{imn, nop, false},
+	{imm, nop, false},
 	{idx, sta, false},
-	{imn, nop, false},
+	{imm, nop, false},
 	{idx, sax, false},
 	{zp0, sty, false},
 	{zp0, sta, false},
 	{zp0, stx, false},
 	{zp0, sax, false},
 	{imp, dey, false},
-	{imn, nop, false},
+	{imm, nop, false},
 	{imp, txa, false},
 	{imm, xaa, false},
 	{ab0, sty, false},
@@ -1056,7 +1051,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{aby, lax, false},
 	{imm, cpy, false},
 	{idx, cmp, false},
-	{imn, nop, false},
+	{imm, nop, false},
 	{idx, dcp, false},
 	{zp0, cpy, false},
 	{zp0, cmp, false},
@@ -1080,7 +1075,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{zpx, dcp, false},
 	{imp, cld, false},
 	{aby, cmp, false},
-	{imp, nop, false},
+	{ipn, nop, false},
 	{aby, dcp, true },
 	{abx, nop, false},
 	{abx, cmp, false},
@@ -1088,7 +1083,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{abx, dcp, true },
 	{imm, cpx, false},
 	{idx, sbc, false},
-	{imn, nop, false},
+	{imm, nop, false},
 	{idx, isc, false},
 	{zp0, cpx, false},
 	{zp0, sbc, false},
@@ -1096,7 +1091,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{zp0, isc, false},
 	{imp, inx, false},
 	{imm, sbc, false},
-	{imp, nop, false},
+	{ipn, nop, false},
 	{imm, sbc, false},
 	{ab0, cpx, false},
 	{ab0, sbc, false},
@@ -1112,7 +1107,7 @@ static const OPCode OPCODE_MAP[256] = {
 	{zpx, isc, false},
 	{imp, sed, false},
 	{aby, sbc, false},
-	{imp, nop, false},
+	{ipn, nop, false},
 	{aby, isc, true },
 	{abx, nop, false},
 	{abx, sbc, false},
