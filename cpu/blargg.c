@@ -4,7 +4,7 @@
 #include <stdlib.h>
 
 const u8 PRG[] = {
-#embed "../assets/blargg_all_instr.bin"
+#embed "../assets/blargg/all_instr.prg"
 };
 
 _Static_assert(sizeof(PRG) == 0x40000, "Invalid PRG size");

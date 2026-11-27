@@ -4,11 +4,11 @@
 #include <stdlib.h>
 
 const u8 PRG[] = {
-#embed "../assets/nestest-prg.bin"
+#embed "../assets/nestest/nestest.prg"
 };
 
 const u8 LOG_BIN[] = {
-#embed "../assets/nestest-results.bin"
+#embed "../assets/nestest/result.bin"
 };
 
 static u8 RAM[0x800];
