@@ -69,3 +69,8 @@ IndentPPDirectives: None
 
 Cpp11BracedListStyle: true
 BreakStringLiterals: true
+
+BraceWrapping:
+  AfterControlStatement: Never
+
+BinPackLongBracedList: false

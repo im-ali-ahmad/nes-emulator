@@ -8,6 +8,7 @@ NesCPU *NesCPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write, Clo
 		cpu->memory = memory;
 		cpu->read		= read;
 		cpu->write	= write;
+		cpu->clock	= clock;
 	}
 
 	return cpu;
@@ -160,7 +161,7 @@ void NesCPU_execute(NesCPU *c) {
 
 	bool irq_possible = !get_flag(c, I);
 
-	u8 opcode = read(c, c->pc);
+	u8 opcode = read(c, c->pc++);
 	execute_opcode(c, opcode);
 
 	if (c->nmi_pending || (c->irq_line && irq_possible)) {
@@ -185,7 +186,7 @@ static u16 acc(NesCPU *c, bool _) {
 }
 
 static u16 rel(NesCPU *c, bool _) {
-	return c->pc + (i8)read(c, c->pc++);
+	return c->pc + read(c, c->pc++);
 }
 
 static u16 zp0(NesCPU *c, bool _) {
@@ -208,7 +209,7 @@ static u16 zpy(NesCPU *c, bool _) {
 	return __zp_index(c, c->y);
 }
 
-static u16 ab(NesCPU *c, bool _) {
+static u16 ab0(NesCPU *c, bool _) {
 	u8 lo = read(c, c->pc++);
 	u8 hi = read(c, c->pc++);
 
@@ -216,10 +217,10 @@ static u16 ab(NesCPU *c, bool _) {
 }
 
 static inline u16 __ab_index(NesCPU *c, u8 i, bool force_dummy) {
-	u16 base = ab(c, false);
+	u16 base = ab0(c, false);
 	u16 addr = base + i;
 
-	if ((force_dummy && force_dummy) || (base & 0xFF00) != (addr & 0xFF00)) {
+	if (force_dummy || (base & 0xFF00) != (addr & 0xFF00)) {
 		read(c, (base & 0xFF00) | (addr & 0x00FF));
 	}
 
@@ -235,7 +236,7 @@ static u16 aby(NesCPU *c, bool force_dummy) {
 }
 
 static u16 ind(NesCPU *c, bool _) {
-	u16 ptr = ab(c, false);
+	u16 ptr = ab0(c, false);
 
 	u8 lo = read(c, ptr);
 	u8 hi = read(c, (ptr & 0xFF00) | ((ptr + 1) & 0x00FF));
@@ -264,11 +265,275 @@ static u16 idy(NesCPU *c, bool force_dummy) {
 	u16 base = ((u16)hi << 8) | lo;
 	u16 addr = base + c->y;
 
-	if ((force_dummy && force_dummy) || (base & 0xFF00) != (addr & 0xFF00)) {
+	if (force_dummy || (base & 0xFF00) != (addr & 0xFF00)) {
 		read(c, (base & 0xFF00) | (addr & 0x00FF));
 	}
 
 	return addr;
+}
+
+static inline void set_zn(NesCPU *c, u8 val) {
+	set_flag(c, Z, val == 0);
+	set_flag(c, N, val & 0x80);
+}
+
+static void execute_branch(NesCPU *c, i8 offset) {
+	u16 old = c->pc;
+	read(c, old);
+	c->pc += offset;
+
+	if ((c->pc & 0xFF00) != (old & 0xFF00)) {
+		read(c, (old & 0xFF00) | (c->pc & 0xFF));
+	}
+}
+
+static void adc(NesCPU *c, u16 addr) {
+	u8	value	 = read(c, addr);
+	u8	a			 = c->a;
+	u16 result = (u16)a + value + get_flag(c, C);
+
+	u8 result8 = (u8)result;
+
+	set_flag(c, C, result > 0xFF);
+	set_flag(c, V, (~(a ^ value) & (a ^ result8) & 0x80) != 0);
+
+	c->a = result8;
+	set_zn(c, result8);
+}
+
+static void sbc(NesCPU *c, u16 addr) {
+	u8	value	 = read(c, addr);
+	u8	a			 = c->a;
+	u16 result = (u16)a - value - !get_flag(c, C);
+
+	u8 result8 = (u8)result;
+
+	set_flag(c, C, result < 0x100);
+	set_flag(c, V, ((a ^ result8) & (a ^ value) & 0x80) != 0);
+
+	c->a = result8;
+	set_zn(c, result8);
+}
+
+static void ana(NesCPU *c, u16 addr) {
+	c->a &= read(c, addr);
+	set_zn(c, c->a);
+}
+
+static void eor(NesCPU *c, u16 addr) {
+	c->a ^= read(c, addr);
+	set_zn(c, c->a);
+}
+
+static void ora(NesCPU *c, u16 addr) {
+	c->a |= read(c, addr);
+	set_zn(c, c->a);
+}
+
+static void asl(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr);
+
+	write(c, addr, value);
+
+	set_flag(c, C, value & 0x80);
+	value <<= 1;
+
+	write(c, addr, value);
+	set_zn(c, value);
+}
+
+static void lsr(NesCPU *c, u16 addr) {
+	u8 value = read(c, addr);
+
+	write(c, addr, value);
+
+	set_flag(c, C, value & 0x01);
+	value >>= 1;
+
+	write(c, addr, value);
+	set_zn(c, value);
+}
+
+static void rol(NesCPU *c, u16 addr) {
+	u8	 value = read(c, addr);
+	bool carry = get_flag(c, C);
+
+	write(c, addr, value);
+
+	set_flag(c, C, value & 0x80);
+	value = (value << 1) | carry;
+
+	write(c, addr, value);
+	set_zn(c, value);
+}
+
+static void ror(NesCPU *c, u16 addr) {
+	u8	 value = read(c, addr);
+	bool carry = get_flag(c, C);
+
+	write(c, addr, value);
+
+	set_flag(c, C, value & 0x01);
+	value = (value >> 1) | (carry << 7);
+
+	write(c, addr, value);
+	set_zn(c, value);
+}
+
+static void sla(NesCPU *c, u16 addr) {
+	u8 value = c->a;
+	set_flag(c, C, value & 0x80);
+
+	value <<= 1;
+	c->a = value;
+
+	set_zn(c, value);
+}
+
+static void lra(NesCPU *c, u16 addr) {
+	u8 value = c->a;
+	set_flag(c, C, value & 0x01);
+
+	value >>= 1;
+	c->a = value;
+
+	set_zn(c, value);
+}
+
+static void arl(NesCPU *c, u16 addr) {
+	u8	 value = c->a;
+	bool carry = get_flag(c, C);
+
+	set_flag(c, C, value & 0x80);
+	value = (value << 1) | carry;
+
+	c->a = value;
+	set_zn(c, value);
+}
+
+static void rar(NesCPU *c, u16 addr) {
+	u8	 value = c->a;
+	bool carry = get_flag(c, C);
+
+	set_flag(c, C, value & 0x01);
+	value = (value >> 1) | (carry << 7);
+
+	c->a = value;
+	set_zn(c, value);
+}
+
+static void bcc(NesCPU *c, u16 addr) {
+	if (!get_flag(c, C))
+		execute_branch(c, (i8)addr);
+}
+
+static void bcs(NesCPU *c, u16 addr) {
+	if (get_flag(c, C))
+		execute_branch(c, (i8)addr);
+}
+
+static void beq(NesCPU *c, u16 addr) {
+	if (get_flag(c, Z))
+		execute_branch(c, (i8)addr);
+}
+
+static void bmi(NesCPU *c, u16 addr) {
+	if (get_flag(c, N))
+		execute_branch(c, (i8)addr);
+}
+
+static void bne(NesCPU *c, u16 addr) {
+	if (!get_flag(c, Z))
+		execute_branch(c, (i8)addr);
+}
+
+static void bpl(NesCPU *c, u16 addr) {
+	if (!get_flag(c, N))
+		execute_branch(c, (i8)addr);
+}
+
+static void bvc(NesCPU *c, u16 addr) {
+	if (!get_flag(c, V))
+		execute_branch(c, (i8)addr);
+}
+
+static void bvs(NesCPU *c, u16 addr) {
+	if (get_flag(c, V))
+		execute_branch(c, (i8)addr);
+}
+
+static void cmp(NesCPU *c, u16 addr) {}
+static void cpx(NesCPU *c, u16 addr) {}
+static void cpy(NesCPU *c, u16 addr) {}
+
+static void lda(NesCPU *c, u16 addr) {}
+static void ldx(NesCPU *c, u16 addr) {}
+static void ldy(NesCPU *c, u16 addr) {}
+static void lax(NesCPU *c, u16 addr) {}
+static void las(NesCPU *c, u16 addr) {}
+static void lxa(NesCPU *c, u16 addr) {}
+
+static void sta(NesCPU *c, u16 addr) {}
+static void stx(NesCPU *c, u16 addr) {}
+static void sty(NesCPU *c, u16 addr) {}
+static void sax(NesCPU *c, u16 addr) {}
+static void ahx(NesCPU *c, u16 addr) {}
+static void shx(NesCPU *c, u16 addr) {}
+static void shy(NesCPU *c, u16 addr) {}
+static void tas(NesCPU *c, u16 addr) {}
+
+static void inc(NesCPU *c, u16 addr) {}
+static void dec(NesCPU *c, u16 addr) {}
+static void inx(NesCPU *c, u16 addr) {}
+static void iny(NesCPU *c, u16 addr) {}
+static void dex(NesCPU *c, u16 addr) {}
+static void dey(NesCPU *c, u16 addr) {}
+
+static void bit(NesCPU *c, u16 addr) {}
+
+static void tax(NesCPU *c, u16 addr) {}
+static void tay(NesCPU *c, u16 addr) {}
+static void tsx(NesCPU *c, u16 addr) {}
+static void txa(NesCPU *c, u16 addr) {}
+static void txs(NesCPU *c, u16 addr) {}
+static void tya(NesCPU *c, u16 addr) {}
+
+static void pha(NesCPU *c, u16 addr) {}
+static void php(NesCPU *c, u16 addr) {}
+static void pla(NesCPU *c, u16 addr) {}
+static void plp(NesCPU *c, u16 addr) {}
+
+static void clc(NesCPU *c, u16 addr) {}
+static void cld(NesCPU *c, u16 addr) {}
+static void cli(NesCPU *c, u16 addr) {}
+static void clv(NesCPU *c, u16 addr) {}
+static void sec(NesCPU *c, u16 addr) {}
+static void sed(NesCPU *c, u16 addr) {}
+static void sei(NesCPU *c, u16 addr) {}
+
+static void brk(NesCPU *c, u16 addr) {}
+static void jmp(NesCPU *c, u16 addr) {}
+static void jsr(NesCPU *c, u16 addr) {}
+static void rti(NesCPU *c, u16 addr) {}
+static void rts(NesCPU *c, u16 addr) {}
+
+static void nop(NesCPU *c, u16 addr) {}
+
+static void dcp(NesCPU *c, u16 addr) {}
+static void isc(NesCPU *c, u16 addr) {}
+static void slo(NesCPU *c, u16 addr) {}
+static void rla(NesCPU *c, u16 addr) {}
+static void sre(NesCPU *c, u16 addr) {}
+static void rra(NesCPU *c, u16 addr) {}
+
+static void anc(NesCPU *c, u16 addr) {}
+static void alr(NesCPU *c, u16 addr) {}
+static void arr(NesCPU *c, u16 addr) {}
+static void axs(NesCPU *c, u16 addr) {}
+static void xaa(NesCPU *c, u16 addr) {}
+
+static void kil(NesCPU *c, u16 addr) {
+	c->jammed = true;
 }
 
 typedef struct NesCPUOPCode {
@@ -277,7 +542,264 @@ typedef struct NesCPUOPCode {
 	bool		force_dummy;
 } OPCode;
 
-static const OPCode OPCODE_MAP[256] = {};
+static const OPCode OPCODE_MAP[256] = {
+	{imp, brk, false},
+	{idx, ora, false},
+	{imp, kil, false},
+	{idx, slo, false},
+	{zp0, nop, false},
+	{zp0, ora, false},
+	{zp0, asl, false},
+	{zp0, slo, false},
+	{imp, php, false},
+	{imm, ora, false},
+	{acc, sla, false},
+	{imm, anc, false},
+	{ab0, nop, false},
+	{ab0, ora, false},
+	{ab0, asl, false},
+	{ab0, slo, false},
+	{rel, bpl, false},
+	{idy, ora, false},
+	{imp, kil, false},
+	{idy, slo, true },
+	{zpx, nop, false},
+	{zpx, ora, false},
+	{zpx, asl, false},
+	{zpx, slo, false},
+	{imp, clc, false},
+	{aby, ora, false},
+	{imp, nop, false},
+	{aby, slo, true },
+	{abx, nop, false},
+	{abx, ora, false},
+	{abx, asl, true },
+	{abx, slo, true },
+	{ab0, jsr, false},
+	{idx, ana, false},
+	{imp, kil, false},
+	{idx, rla, false},
+	{zp0, bit, false},
+	{zp0, ana, false},
+	{zp0, rol, false},
+	{zp0, rla, false},
+	{imp, plp, false},
+	{imm, ana, false},
+	{acc, arl, false},
+	{imm, anc, false},
+	{ab0, bit, false},
+	{ab0, ana, false},
+	{ab0, rol, false},
+	{ab0, rla, false},
+	{rel, bmi, false},
+	{idy, ana, false},
+	{imp, kil, false},
+	{idy, rla, true },
+	{zpx, nop, false},
+	{zpx, ana, false},
+	{zpx, rol, false},
+	{zpx, rla, false},
+	{imp, sec, false},
+	{aby, ana, false},
+	{imp, nop, false},
+	{aby, rla, true },
+	{abx, nop, false},
+	{abx, ana, false},
+	{abx, rol, true },
+	{abx, rla, true },
+	{imp, rti, false},
+	{idx, eor, false},
+	{imp, kil, false},
+	{idx, sre, false},
+	{zp0, nop, false},
+	{zp0, eor, false},
+	{zp0, lsr, false},
+	{zp0, sre, false},
+	{imp, pha, false},
+	{imm, eor, false},
+	{acc, lra, false},
+	{imm, alr, false},
+	{ab0, jmp, false},
+	{ab0, eor, false},
+	{ab0, lsr, false},
+	{ab0, sre, false},
+	{rel, bvc, false},
+	{idy, eor, false},
+	{imp, kil, false},
+	{idy, sre, true },
+	{zpx, nop, false},
+	{zpx, eor, false},
+	{zpx, lsr, false},
+	{zpx, sre, false},
+	{imp, cli, false},
+	{aby, eor, false},
+	{imp, nop, false},
+	{aby, sre, true },
+	{abx, nop, false},
+	{abx, eor, false},
+	{abx, lsr, true },
+	{abx, sre, true },
+	{imp, rts, false},
+	{idx, adc, false},
+	{imp, kil, false},
+	{idx, rra, false},
+	{zp0, nop, false},
+	{zp0, adc, false},
+	{zp0, ror, false},
+	{zp0, rra, false},
+	{imp, pla, false},
+	{imm, adc, false},
+	{acc, rar, false},
+	{imm, arr, false},
+	{ind, jmp, false},
+	{ab0, adc, false},
+	{ab0, ror, false},
+	{ab0, rra, false},
+	{rel, bvs, false},
+	{idy, adc, false},
+	{imp, kil, false},
+	{idy, rra, true },
+	{zpx, nop, false},
+	{zpx, adc, false},
+	{zpx, ror, false},
+	{zpx, rra, false},
+	{imp, sei, false},
+	{aby, adc, false},
+	{imp, nop, false},
+	{aby, rra, true },
+	{abx, nop, false},
+	{abx, adc, false},
+	{abx, ror, true },
+	{abx, rra, true },
+	{imm, nop, false},
+	{idx, sta, false},
+	{imm, nop, false},
+	{idx, sax, false},
+	{zp0, sty, false},
+	{zp0, sta, false},
+	{zp0, stx, false},
+	{zp0, sax, false},
+	{imp, dey, false},
+	{imm, nop, false},
+	{imp, txa, false},
+	{imm, xaa, false},
+	{ab0, sty, false},
+	{ab0, sta, false},
+	{ab0, stx, false},
+	{ab0, sax, false},
+	{rel, bcc, false},
+	{idy, sta, true },
+	{imp, kil, false},
+	{idy, ahx, true },
+	{zpx, sty, false},
+	{zpx, sta, false},
+	{zpy, stx, false},
+	{zpy, sax, false},
+	{imp, tya, false},
+	{aby, sta, true },
+	{imp, txs, false},
+	{aby, tas, true },
+	{abx, shy, true },
+	{abx, sta, true },
+	{aby, shx, true },
+	{aby, ahx, true },
+	{imm, ldy, false},
+	{idx, lda, false},
+	{imm, ldx, false},
+	{idx, lax, false},
+	{zp0, ldy, false},
+	{zp0, lda, false},
+	{zp0, ldx, false},
+	{zp0, lax, false},
+	{imp, tay, false},
+	{imm, lda, false},
+	{imp, tax, false},
+	{imm, lxa, false},
+	{ab0, ldy, false},
+	{ab0, lda, false},
+	{ab0, ldx, false},
+	{ab0, lax, false},
+	{rel, bcs, false},
+	{idy, lda, false},
+	{imp, kil, false},
+	{idy, lax, false},
+	{zpx, ldy, false},
+	{zpx, lda, false},
+	{zpy, ldx, false},
+	{zpy, lax, false},
+	{imp, clv, false},
+	{aby, lda, false},
+	{imp, tsx, false},
+	{aby, las, false},
+	{abx, ldy, false},
+	{abx, lda, false},
+	{aby, ldx, false},
+	{aby, lax, false},
+	{imm, cpy, false},
+	{idx, cmp, false},
+	{imm, nop, false},
+	{idx, dcp, false},
+	{zp0, cpy, false},
+	{zp0, cmp, false},
+	{zp0, dec, false},
+	{zp0, dcp, false},
+	{imp, iny, false},
+	{imm, cmp, false},
+	{imp, dex, false},
+	{imm, axs, false},
+	{ab0, cpy, false},
+	{ab0, cmp, false},
+	{ab0, dec, false},
+	{ab0, dcp, false},
+	{rel, bne, false},
+	{idy, cmp, false},
+	{imp, kil, false},
+	{idy, dcp, true },
+	{zpx, nop, false},
+	{zpx, cmp, false},
+	{zpx, dec, false},
+	{zpx, dcp, false},
+	{imp, cld, false},
+	{aby, cmp, false},
+	{imp, nop, false},
+	{aby, dcp, true },
+	{abx, nop, false},
+	{abx, cmp, false},
+	{abx, dec, true },
+	{abx, dcp, true },
+	{imm, cpx, false},
+	{idx, sbc, false},
+	{imm, nop, false},
+	{idx, isc, false},
+	{zp0, cpx, false},
+	{zp0, sbc, false},
+	{zp0, inc, false},
+	{zp0, isc, false},
+	{imp, inx, false},
+	{imm, sbc, false},
+	{imp, nop, false},
+	{imm, sbc, false},
+	{ab0, cpx, false},
+	{ab0, sbc, false},
+	{ab0, inc, false},
+	{ab0, isc, false},
+	{rel, beq, false},
+	{idy, sbc, false},
+	{imp, kil, false},
+	{idy, isc, true },
+	{zpx, nop, false},
+	{zpx, sbc, false},
+	{zpx, inc, false},
+	{zpx, isc, false},
+	{imp, sed, false},
+	{aby, sbc, false},
+	{imp, nop, false},
+	{aby, isc, true },
+	{abx, nop, false},
+	{abx, sbc, false},
+	{abx, inc, true },
+	{abx, isc, true },
+};
 
 static void execute_opcode(NesCPU *cpu, const u8 byte) {
 	const OPCode OPCODE = OPCODE_MAP[byte];
