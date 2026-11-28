@@ -14,3 +14,4 @@ FULL PROJECT:
   5. ppu/ppu_PAL.c
   6. ppu/ppu_DENDY.c
   7. mmu.c
+  8. emulator.c
