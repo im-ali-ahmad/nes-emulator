@@ -1,0 +1,15 @@
+CPU TEST NESTEST (EXE):
+  1. cpu.c
+  2. cpu/nestest.c
+
+CPU TEST BLARGG (EXE):
+  1. cpu.c
+  2. cpu/blargg.c
+
+FULL PROJECT:
+  1. cpu.c
+  2. ppu.c
+  3. cartridge/cartridge.c
+  4. ppu/ppu_NTSC.c
+  5. ppu/ppu_PAL.c
+  6. ppu/ppu_DENDY.c
