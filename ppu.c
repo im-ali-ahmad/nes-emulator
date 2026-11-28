@@ -1,4 +1,4 @@
-#include "ppu.h"
+#include "mmu.h"
 
 #include <string.h>
 
@@ -34,24 +34,33 @@ u8 private_NesPPU_read(NesPPU *p, u16 addr) {
 	return p->last_bus;
 }
 
-#define write private_NesPPU_write
-#define read private_NesPPU_read
+bool private_NesPPU_rendering(NesPPU *p) {
+	u16 pre_render;
 
-static bool rendering(const NesPPU *p) {
-	return (p->mask & 0x18) && ((p->scanline < 240) || (p->scanline == 261)) &&
+	switch (p->memory->cartridge->region) {
+		case NTSC:
+			pre_render = 261;
+			break;
+
+		case PAL:
+			pre_render = 311;
+			break;
+
+		case DENDY:
+			pre_render = 311;
+			break;
+	}
+
+	return (p->mask & 0x18) &&
+				 ((p->scanline < 240) || (p->scanline == pre_render)) &&
 				 (p->dot >= 1 && p->dot <= 320);
 }
 
-static void update_nmi(NesPPU *p) {
-	bool output = (p->control & 0x80) != 0;
-
-	if (output && !p->nmi_output && p->vblank)
-		p->nmi_pending = true;
-
-	p->nmi_output = output;
+void private_NesPPU_update_nmi(NesPPU *p) {
+	p->nmi_output = p->nmi_occurred && (p->control & 0x80);
 }
 
-static void increment_x(NesPPU *p) {
+void private_NesPPU_increment_x(NesPPU *p) {
 	if ((p->v & 0x001F) == 31) {
 		p->v &= ~0x001F;
 		p->v ^= 0x0400;
@@ -60,7 +69,7 @@ static void increment_x(NesPPU *p) {
 	}
 }
 
-static void increment_y(NesPPU *p) {
+void private_NesPPU_increment_y(NesPPU *p) {
 	if ((p->v & 0x7000) != 0x7000) {
 		p->v += 0x1000;
 	} else {
@@ -81,7 +90,15 @@ static void increment_y(NesPPU *p) {
 	}
 }
 
-static void increment_v(NesPPU *p) {
+#define write private_NesPPU_write
+#define read private_NesPPU_read
+#define rendering private_NesPPU_rendering
+#define update_nmi private_NesPPU_update_nmi
+#define increment_x private_NesPPU_increment_x
+#define increment_y private_NesPPU_increment_y
+#define increment_v private_NesPPU_increment_v
+
+void private_NesPPU_increment_v(NesPPU *p) {
 	if (rendering(p)) {
 		increment_x(p);
 		increment_y(p);
@@ -126,7 +143,7 @@ void NesPPU_write_register(NesPPU *p, u8 reg, u8 val) {
 				p->t						= (p->t & 0x7FE0) | (val >> 3);
 				p->write_toggle = true;
 			} else {
-				p->t						= (p->t & 0x0C1F) | ((val & 0x07) << 12) | ((val & 0xF8) << 2);
+				p->t = (p->t & 0x0C1F) | ((val & 0x07) << 12) | ((val & 0xF8) << 2);
 				p->write_toggle = false;
 			}
 			break;
@@ -157,18 +174,14 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val) {
 		case 2:
 			*val = (p->status & 0xE0) | (p->last_bus & 0x1F);
 
-			if (p->scanline == 241 && p->dot <= 1) {
-				p->vblank				= false;
-				p->nmi_occurred = false;
-			} else {
-				p->vblank				= false;
-				p->nmi_occurred = false;
-			}
-
+			p->vblank				= false;
+			p->nmi_occurred = false;
 			p->status &= 0x7F;
 			p->write_toggle = false;
-			p->nmi_pending	= false;
-			p->last_bus			= *val;
+
+			update_nmi(p);
+
+			p->last_bus = *val;
 			break;
 
 		case 4:

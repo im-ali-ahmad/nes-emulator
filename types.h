@@ -26,7 +26,13 @@ typedef void (*ReadMemory)(GlobalMemory *memory, u16 addr, u8 *val);
 typedef void (*WriteMemory)(GlobalMemory *memory, u16 addr, const u8 val);
 
 typedef enum NesRegion { NTSC, PAL, DENDY } NesRegion;
-typedef enum NesMirroring { HORIZONTAL, VERTICAL, FOURSCREEN, SINGLE0, SINGLE1 } NesMirroring;
+typedef enum NesMirroring {
+	HORIZONTAL,
+	VERTICAL,
+	FOURSCREEN,
+	SINGLE0,
+	SINGLE1
+} NesMirroring;
 
 typedef struct Memory {
 	u8	*content;
@@ -52,5 +58,7 @@ inline void Memory_dump(Memory *mem) {
 		free(mem->content);
 	}
 }
+
+typedef u8 frame[256][240];
 
 #endif

@@ -94,16 +94,20 @@ static bool decode_ram_size(u8 shift, size *result) {
 	return true;
 }
 
-static bool build_prg(NesCartridge *cart, const u8 *data, size offset, size qty) {
+static bool
+build_prg(NesCartridge *cart, const u8 *data, size offset, size qty) {
 	return memory_copy(&cart->prg.rom, data + offset, qty);
 }
 
-static bool build_chr(NesCartridge *cart, const u8 *data, size offset, size qty) {
+static bool
+build_chr(NesCartridge *cart, const u8 *data, size offset, size qty) {
 	return memory_copy(&cart->chr.rom, data + offset, qty);
 }
 
-static bool build_ram(private_NesMemory *memory, size ram_size, size nvram_size) {
-	return memory_allocate(&memory->ram, ram_size) && memory_allocate(&memory->nvram, nvram_size);
+static bool
+build_ram(private_NesMemory *memory, size ram_size, size nvram_size) {
+	return memory_allocate(&memory->ram, ram_size) &&
+				 memory_allocate(&memory->nvram, nvram_size);
 }
 
 NesCartridge *NesCartridge_build(Memory rom_data, char **error) {
@@ -167,15 +171,18 @@ NesCartridge *NesCartridge_build(Memory rom_data, char **error) {
 			return NULL;
 		}
 
-		if (!decode_ram_size(data[10] & 0x0F, &prg_ram_size) ||
-				!decode_ram_size(data[10] >> 4, &prg_nvram_size) ||
-				!decode_ram_size(data[11] & 0x0F, &chr_ram_size) ||
-				!decode_ram_size(data[11] >> 4, &chr_nvram_size)) {
+		if (
+			!decode_ram_size(data[10] & 0x0F, &prg_ram_size) ||
+			!decode_ram_size(data[10] >> 4, &prg_nvram_size) ||
+			!decode_ram_size(data[11] & 0x0F, &chr_ram_size) ||
+			!decode_ram_size(data[11] >> 4, &chr_nvram_size)
+		) {
 			set_error(error, "Invalid NES 2.0 RAM size.");
 			return NULL;
 		}
 
-		mapper_id = ((flags6 >> 4) & 0x0F) | (flags7 & 0xF0) | ((data[8] & 0x0F) << 8);
+		mapper_id =
+			((flags6 >> 4) & 0x0F) | (flags7 & 0xF0) | ((data[8] & 0x0F) << 8);
 
 		submapper_id = data[8] >> 4;
 

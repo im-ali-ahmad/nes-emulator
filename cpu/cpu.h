@@ -37,7 +37,9 @@ typedef struct NesCPU {
 	bool halted : 1;
 } NesCPU;
 
-NesCPU *NesCPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write, ClockMemory clock);
-void		NesCPU_execute(NesCPU *cpu);
+NesCPU *NesCPU_new(
+	GlobalMemory *memory, ReadMemory read, WriteMemory write, ClockMemory clock
+);
+void NesCPU_execute(NesCPU *cpu);
 
 #endif

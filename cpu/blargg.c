@@ -61,18 +61,18 @@ static void write(GlobalMemory *_, u16 addr, u8 val) {
 
 		if (complete) {
 			switch ((addr >> 13) & 3) {
-			case 0:
-				MMC1_CONTROL = MMC1_SHIFT;
-				break;
-			case 1:
-				MMC1_CHR0 = MMC1_SHIFT;
-				break;
-			case 2:
-				MMC1_CHR1 = MMC1_SHIFT;
-				break;
-			case 3:
-				MMC1_PRG = MMC1_SHIFT;
-				break;
+				case 0:
+					MMC1_CONTROL = MMC1_SHIFT;
+					break;
+				case 1:
+					MMC1_CHR0 = MMC1_SHIFT;
+					break;
+				case 2:
+					MMC1_CHR1 = MMC1_SHIFT;
+					break;
+				case 3:
+					MMC1_PRG = MMC1_SHIFT;
+					break;
 			}
 
 			MMC1_SHIFT = 0x10;

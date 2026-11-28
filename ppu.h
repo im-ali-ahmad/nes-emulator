@@ -13,7 +13,7 @@ typedef struct NesPPU {
 	ReadMemory		read;
 	WriteMemory		write;
 
-	u8 framebuffer[256][240];
+	frame framebuffer;
 
 	u16 dot;
 	u16 scanline;
@@ -58,7 +58,7 @@ typedef struct NesPPU {
 	bool rendering_enabled : 1;
 	bool nmi_output : 1;
 	bool nmi_occurred : 1;
-	bool nmi_pending : 1;
+	bool frame_ready : 1;
 } NesPPU;
 
 void private_NesPPU_tick_NTSC(NesPPU *ppu);
@@ -67,6 +67,12 @@ void private_NesPPU_tick_DENDY(NesPPU *ppu);
 
 void private_NesPPU_write(NesPPU *ppu, u16 addr, u8 val);
 u8	 private_NesPPU_read(NesPPU *ppu, u16 addr);
+
+bool private_NesPPU_rendering(NesPPU *p);
+void private_NesPPU_update_nmi(NesPPU *p);
+void private_NesPPU_increment_x(NesPPU *p);
+void private_NesPPU_increment_y(NesPPU *p);
+void private_NesPPU_increment_v(NesPPU *p);
 
 NesPPU *NesPPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write);
 void		NesPPU_reset(NesPPU *ppu);

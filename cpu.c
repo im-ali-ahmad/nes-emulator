@@ -1,6 +1,8 @@
 #include "cpu/cpu.h"
 
-NesCPU *NesCPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write, ClockMemory clock) {
+NesCPU *NesCPU_new(
+	GlobalMemory *memory, ReadMemory read, WriteMemory write, ClockMemory clock
+) {
 	NesCPU *cpu = (NesCPU *)calloc(1, sizeof(NesCPU));
 	if (cpu) {
 		cpu->memory = memory;
@@ -126,14 +128,7 @@ static void reset(NesCPU *c) {
 	c->pc |= read(c, 0xFFFD) << 8;
 }
 
-static void interrupt(NesCPU *c) {
-	read(c, c->pc);
-	read(c, c->pc);
-	push(c, c->pc >> 8);
-	push(c, c->pc & 0xFF);
-	push(c, c->p | U & ~B);
-	set_flag(c, I, true);
-
+static inline void interrupt_vector(NesCPU *c) {
 	u16 vector = 0xFFFE;
 	if (c->nmi_pending) {
 		c->nmi_pending = false;
@@ -142,6 +137,16 @@ static void interrupt(NesCPU *c) {
 
 	c->pc = read(c, vector);
 	c->pc |= read(c, vector + 1) << 8;
+}
+
+static void interrupt(NesCPU *c) {
+	read(c, c->pc);
+	read(c, c->pc);
+	push(c, c->pc >> 8);
+	push(c, c->pc & 0xFF);
+	push(c, c->p | U & ~B);
+	set_flag(c, I, true);
+	interrupt_vector(c);
 }
 
 static void execute_opcode(NesCPU *cpu, const u8 byte);
@@ -689,9 +694,7 @@ static void brk(NesCPU *c, u16 addr) {
 	push(c, c->pc & 0xFF);
 	push(c, c->p | B | U);
 	set_flag(c, I, true);
-
-	c->pc = read(c, 0xFFFE);
-	c->pc |= (u16)read(c, 0xFFFF) << 8;
+	interrupt_vector(c);
 }
 
 static void jmp(NesCPU *c, u16 addr) {

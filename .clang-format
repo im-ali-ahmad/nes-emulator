@@ -6,7 +6,7 @@ IndentWidth: 2
 TabWidth: 2
 UseTab: Always
 
-ColumnLimit: 100
+ColumnLimit: 80
 
 BreakBeforeBraces: Attach
 
@@ -37,7 +37,7 @@ AlignTrailingComments:
 
 BinPackParameters: false
 BinPackArguments: false
-AlignAfterOpenBracket: Align
+AlignAfterOpenBracket: BlockIndent
 ContinuationIndentWidth: 2
 
 DerivePointerAlignment: false
