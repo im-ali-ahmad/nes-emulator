@@ -1,5 +1,7 @@
 #include "emulator.h"
 
+#include <stdio.h>
+
 const static u32 COLOR_PALETTE_NTSC[64];
 const static u32 COLOR_PALETTE_PAL[64];
 const static u32 COLOR_PALETTE_DENDY[64];
@@ -79,6 +81,47 @@ void NesEmulator_load_game_file(
 	NesEmulator *emu, char *filename, char **error
 ) {
 	if (validate_emulator(emu)) {
+		FILE *file = fopen(filename, "rb");
+
+		if (!file) {
+			*error = "Failed to open game file.";
+			return;
+		}
+
+		if (fseek(file, 0, SEEK_END) != 0) {
+			*error = "Failed to seek game file.";
+			fclose(file);
+			return;
+		}
+
+		long file_size = ftell(file);
+
+		if (file_size < 0) {
+			*error = "Failed to determine game file size.";
+			fclose(file);
+			return;
+		}
+
+		rewind(file);
+		u8 *data = malloc((size_t)file_size);
+
+		if (!data && file_size > 0) {
+			*error = "Failed to allocate game file buffer.";
+			fclose(file);
+			return;
+		}
+
+		if (fread(data, 1, (size_t)file_size, file) != (size_t)file_size) {
+			*error = "Failed to read game file.";
+			free(data);
+			fclose(file);
+			return;
+		}
+
+		fclose(file);
+		size qty = (size)file_size;
+
+		NesEmulator_load_game_data(emu, (NesROM){data, qty}, error);
 	}
 }
 
@@ -108,6 +151,10 @@ void NesEmulator_load_game_data(NesEmulator *emu, NesROM rom, char **error) {
 					break;
 			}
 		}
+	}
+
+	if (rom.data) {
+		free(rom.data);
 	}
 }
 
