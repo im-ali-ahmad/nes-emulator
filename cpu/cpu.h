@@ -33,6 +33,7 @@ typedef struct NesCPU {
 	bool jammed : 1;
 	bool irq_line : 1;
 	bool nmi_pending : 1;
+	bool nmi_line : 1;
 	bool halted : 1;
 } NesCPU;
 

@@ -63,9 +63,8 @@ SpacesInAngles: false
 
 ReflowComments: true
 FixNamespaceComments: false
-IndentCaseLabels: false
+IndentCaseLabels: true
 IndentGotoLabels: true
-IndentPPDirectives: None
 
 Cpp11BracedListStyle: true
 BreakStringLiterals: true
@@ -74,3 +73,4 @@ BraceWrapping:
   AfterControlStatement: Never
 
 BinPackLongBracedList: false
+IndentPPDirectives: None
