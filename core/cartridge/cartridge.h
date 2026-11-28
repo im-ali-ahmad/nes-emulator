@@ -4,28 +4,28 @@
 #include "../types.h"
 
 typedef struct private_NesMemory {
-	Memory rom;
-	Memory ram;
-	Memory nvram;
+  Memory rom;
+  Memory ram;
+  Memory nvram;
 } private_NesMemory;
 
 typedef struct NesCartridge {
-	private_NesMemory prg;
-	private_NesMemory chr;
-	Memory						trainer;
+  private_NesMemory prg;
+  private_NesMemory chr;
+  Memory            trainer;
 
-	NesMirroring mirror;
-	NesRegion		 region;
+  NesMirroring mirror;
+  NesRegion    region;
 
-	u16 mapper_id;
-	u8	submapper_id;
+  u16 mapper_id;
+  u8  submapper_id;
 
-	bool nes2 : 1;
-	bool battery : 1;
-	bool has_trainer : 1;
+  bool nes2 : 1;
+  bool battery : 1;
+  bool has_trainer : 1;
 } NesCartridge;
 
 NesCartridge *NesCartridge_build(Memory rom_data, char **error);
-void					NesCartridge_dump(NesCartridge *cartridge);
+void          NesCartridge_dump(NesCartridge *cartridge);
 
 #endif

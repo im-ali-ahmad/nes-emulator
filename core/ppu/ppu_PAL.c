@@ -9,7 +9,7 @@
 #define increment_v private_NesPPU_increment_v
 
 void private_NesPPU_tick_PAL(NesPPU *p) {
-	// FOR NOW, SIMPLY TICK NTSC
-	private_NesPPU_tick_NTSC(p);
-	// NEEDS CORRECT IMPLEMENTATION
+  // FOR NOW, SIMPLY TICK NTSC
+  private_NesPPU_tick_NTSC(p);
+  // NEEDS CORRECT IMPLEMENTATION
 }

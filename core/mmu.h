@@ -11,32 +11,32 @@ typedef void (*AudioCallback)(struct MainEmulator *emu, f64 sample);
 typedef void (*FrameCallback)(struct MainEmulator *emu, raw_frame framebuffer);
 
 typedef struct GlobalMemory {
-	struct MainEmulator *emulator;
+  struct MainEmulator *emulator;
 
-	NesCPU			 *cpu;
-	NesPPU			 *ppu;
-	NesCartridge *cartridge;
+  NesCPU       *cpu;
+  NesPPU       *ppu;
+  NesCartridge *cartridge;
 
-	AudioCallback on_audio_ready;
-	FrameCallback on_frame_ready;
+  AudioCallback on_audio_ready;
+  FrameCallback on_frame_ready;
 
-	u8 cpu_ram[0x800];
-	u8 ppu_ram[0x1000];
-	u8 ppu_pal[0x20];
+  u8 cpu_ram[0x800];
+  u8 ppu_ram[0x1000];
+  u8 ppu_pal[0x20];
 
-	u8 controllers[2][3];
+  u8 controllers[2][3];
 
-	f64 audio_accum;
-	f64 steps_per_sample;
-	u16 audio_rate;
-	u8	ppu_bursts;
+  f64 audio_accum;
+  f64 steps_per_sample;
+  u16 audio_rate;
+  u8  ppu_bursts;
 } GlobalMemory;
 
 GlobalMemory *GlobalMemory_new(
-	struct MainEmulator *emulator,
-	u16									 audio_rate,
-	AudioCallback				 on_audio_ready,
-	FrameCallback				 on_frame_ready
+  struct MainEmulator *emulator,
+  u16                  audio_rate,
+  AudioCallback        on_audio_ready,
+  FrameCallback        on_frame_ready
 );
 
 void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart);

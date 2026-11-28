@@ -6,17 +6,17 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-typedef uint8_t	 u8;
+typedef uint8_t  u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
 
-typedef int8_t	i8;
+typedef int8_t  i8;
 typedef int16_t i16;
 typedef int32_t i32;
 typedef int64_t i64;
 
-typedef float	 f32;
+typedef float  f32;
 typedef double f64;
 
 typedef size_t size;
@@ -27,36 +27,36 @@ typedef void (*WriteMemory)(GlobalMemory *memory, u16 addr, const u8 val);
 
 typedef enum NesRegion { NTSC, PAL, DENDY } NesRegion;
 typedef enum NesMirroring {
-	HORIZONTAL,
-	VERTICAL,
-	FOURSCREEN,
-	SINGLE0,
-	SINGLE1
+  HORIZONTAL,
+  VERTICAL,
+  FOURSCREEN,
+  SINGLE0,
+  SINGLE1
 } NesMirroring;
 
 typedef struct Memory {
-	u8	*content;
-	size qty;
+  u8  *content;
+  size qty;
 } Memory;
 
 inline Memory Memory_new(size qty) {
-	Memory mem = {
-		(u8 *)calloc(qty, sizeof(u8)),
-		qty,
-	};
+  Memory mem = {
+    (u8 *)calloc(qty, sizeof(u8)),
+    qty,
+  };
 
-	if (!mem.content) {
-		mem.content = NULL;
-		mem.qty			= 0;
-	}
+  if (!mem.content) {
+    mem.content = NULL;
+    mem.qty     = 0;
+  }
 
-	return mem;
+  return mem;
 }
 
 inline void Memory_dump(Memory *mem) {
-	if (mem->content) {
-		free(mem->content);
-	}
+  if (mem->content) {
+    free(mem->content);
+  }
 }
 
 typedef u8 raw_frame[61440];
