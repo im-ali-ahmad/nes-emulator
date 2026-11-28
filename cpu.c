@@ -1,7 +1,5 @@
 #include "cpu/cpu.h"
 
-#include <stdlib.h>
-
 NesCPU *NesCPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write, ClockMemory clock) {
 	NesCPU *cpu = (NesCPU *)calloc(1, sizeof(NesCPU));
 	if (cpu) {

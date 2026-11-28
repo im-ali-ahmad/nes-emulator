@@ -1,6 +1,5 @@
 #include "ppu.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 NesPPU *NesPPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write) {
