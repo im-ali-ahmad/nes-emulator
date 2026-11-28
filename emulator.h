@@ -1,0 +1,58 @@
+#ifndef EMULATOR_H
+#define EMULATOR_H
+
+#include "core/mmu.h"
+
+typedef u32 framebuffer[61440];
+
+typedef void OnFrameReady(framebuffer buffer);
+typedef void OnAudioReady(f64 sample);
+
+typedef struct NesROM {
+	u8	*data;
+	size qty;
+} NesROM;
+
+typedef enum NesButton {
+	BTN_A			 = 0x01,
+	BTN_B			 = 0x02,
+	BTN_SELECT = 0x04,
+	BTN_START	 = 0x08,
+	BTN_UP		 = 0x10,
+	BTN_DOWN	 = 0x20,
+	BTN_LEFT	 = 0x40,
+	BTN_RIGHT	 = 0x80,
+} NesButton;
+
+typedef struct MainEmulator {
+	GlobalMemory *memory;
+	OnAudioReady *on_audio_ready;
+	OnFrameReady *on_frame_ready;
+	const u32		 *palette;
+} NesEmulator;
+
+NesEmulator *NesEmulator_new(
+	u16						audio_sample_rate,
+	OnAudioReady *on_audio_ready,
+	OnFrameReady *on_frame_ready
+);
+
+void NesEmulator_set_button_state(
+	NesEmulator *emulator, bool player_2, NesButton button, bool state
+);
+
+bool NesEmulator_get_button_state(
+	NesEmulator *emulator, bool player_2, NesButton button
+);
+
+void NesEmulator_load_game_file(
+	NesEmulator *emulator, char *filename, char **error
+);
+
+void NesEmulator_load_game_data(
+	NesEmulator *emulator, NesROM rom, char **error
+);
+
+void NesEmulator_dump(NesEmulator *emulator);
+
+#endif

@@ -59,6 +59,6 @@ inline void Memory_dump(Memory *mem) {
 	}
 }
 
-typedef u8 frame[256][240];
+typedef u8 raw_frame[61440];
 
 #endif

@@ -6,12 +6,12 @@
 #include "ppu.h"
 #include "types.h"
 
-typedef struct MainEmulator MainEmulator;
-typedef void (*AudioCallback)(MainEmulator *emu, f64 sample);
-typedef void (*FrameCallback)(MainEmulator *emu, frame framebuffer);
+struct MainEmulator;
+typedef void (*AudioCallback)(struct MainEmulator *emu, f64 sample);
+typedef void (*FrameCallback)(struct MainEmulator *emu, raw_frame framebuffer);
 
 typedef struct GlobalMemory {
-	MainEmulator *emulator;
+	struct MainEmulator *emulator;
 
 	NesCPU			 *cpu;
 	NesPPU			 *ppu;
@@ -33,10 +33,10 @@ typedef struct GlobalMemory {
 } GlobalMemory;
 
 GlobalMemory *GlobalMemory_new(
-	MainEmulator *emulator,
-	u16						audio_rate,
-	AudioCallback on_audio_ready,
-	FrameCallback on_frame_ready
+	struct MainEmulator *emulator,
+	u16									 audio_rate,
+	AudioCallback				 on_audio_ready,
+	FrameCallback				 on_frame_ready
 );
 
 void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart);
