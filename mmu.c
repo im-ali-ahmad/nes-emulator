@@ -48,10 +48,21 @@ static inline void tick_ppu(GlobalMemory *m) {
 	if (line && !m->cpu->nmi_line)
 		m->cpu->nmi_pending = true;
 	m->cpu->nmi_line = line;
+
+	if (m->ppu->frame_ready) {
+		m->ppu->frame_ready = false;
+		m->on_frame_ready(m->emulator, m->ppu->framebuffer);
+	}
 }
 
 static void clock(GlobalMemory *m) {
 	// TICK APU
+
+	m->audio_accum += 1.0;
+	if (m->audio_accum >= m->steps_per_sample) {
+		m->audio_accum -= m->steps_per_sample;
+		// HANLDE APU SAMPLE
+	}
 
 	tick_ppu(m);
 	tick_ppu(m);
@@ -115,8 +126,13 @@ static void write_ppu(GlobalMemory *m, u16 addr, const u8 val) {
 	}
 }
 
-GlobalMemory *GlobalMemory_new(MainEmulator *emu) {
-	if (!emu) {
+GlobalMemory *GlobalMemory_new(
+	MainEmulator *emu,
+	u16						audio_rate,
+	AudioCallback on_audio_ready,
+	FrameCallback on_frame_ready
+) {
+	if (!(emu && on_audio_ready && on_frame_ready)) {
 		return NULL;
 	}
 
@@ -152,6 +168,26 @@ void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart) {
 
 		mem->cpu->steps = 0;
 		NesPPU_reset(mem->ppu);
+
+		mem->audio_accum = 0.0;
+		mem->ppu_bursts	 = 0;
+
+		f64 cpu_speed;
+		switch (cart->region) {
+			case NTSC:
+				cpu_speed = 236250000.0 / 132.0;
+				break;
+
+			case PAL:
+				cpu_speed = 26601712.5 / 16.0;
+				break;
+
+			case DENDY:
+				cpu_speed = 26601712.5 / 15.0;
+				break;
+		}
+
+		mem->steps_per_sample = cpu_speed / (f64)mem->audio_rate;
 	}
 }
 
@@ -163,19 +199,8 @@ void GlobalMemory_dump(GlobalMemory *mem) {
 	}
 }
 
-void GlobalMemory_run(
-	GlobalMemory *mem,
-	u16						AUDIO_RATE,
-	AudioCallback on_audio_ready,
-	FrameCallback on_frame_ready
-) {
+void GlobalMemory_run(GlobalMemory *mem) {
 	if (validate_memory(mem) && mem->cartridge) {
 		NesCPU_execute(mem->cpu);
-		// HANLDE APU
-
-		if (mem->ppu->frame_ready) {
-			mem->ppu->frame_ready = false;
-			on_frame_ready(mem->emulator, mem->ppu->framebuffer);
-		}
 	}
 }
