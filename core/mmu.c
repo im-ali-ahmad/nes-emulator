@@ -15,7 +15,8 @@ static void read_cpu(GlobalMemory *m, u16 addr, u8 *val) {
       *val |= (m->controllers[i][1] & 1);
       m->controllers[i][1] = (m->controllers[i][1] >> 1) | 0x80;
     }
-  } else if (addr >= 0x4020) { // HANDLE CARTRIDGE
+  } else if (addr >= 0x4020) {
+    Cartridge_read_cpu(m->cartridge, addr, val);
   }
 }
 
@@ -38,7 +39,8 @@ static void write_cpu(GlobalMemory *m, u16 addr, const u8 val) {
       m->controllers[i][2] = strobe;
     }
   } else if (addr == 0x4017) { // APU FRAME COUNTER
-  } else if (addr >= 0x4020) { // CARTRIDGE
+  } else if (addr >= 0x4020) {
+    Cartridge_write_cpu(m->cartridge, addr, val);
   }
 }
 
@@ -109,7 +111,8 @@ static inline u8 mirror_pal(u16 addr) {
 static void read_ppu(GlobalMemory *m, u16 addr, u8 *val) {
   addr &= 0x3FFF;
 
-  if (addr >= 0x1FFF) { // HANDLE CARTRIDGE
+  if (addr >= 0x1FFF) {
+    Cartridge_read_ppu(m->cartridge, addr, val);
   } else if (addr >= 0x3EFF) {
     *val = m->ppu_ram[mirror_nt(addr, m->cartridge->mirror)];
   } else {
@@ -118,7 +121,8 @@ static void read_ppu(GlobalMemory *m, u16 addr, u8 *val) {
 }
 
 static void write_ppu(GlobalMemory *m, u16 addr, const u8 val) {
-  if (addr >= 0x1FFF) { // HANDLE CARTRIDGE
+  if (addr >= 0x1FFF) {
+    Cartridge_write_ppu(m->cartridge, addr, val);
   } else if (addr >= 0x3EFF) {
     m->ppu_ram[mirror_nt(addr, m->cartridge->mirror)] = val;
   } else {

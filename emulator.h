@@ -46,11 +46,11 @@ bool NesEmulator_get_button_state(
 );
 
 void NesEmulator_load_game_file(
-  NesEmulator *emulator, char *filename, char **error
+  NesEmulator *emulator, char *filename, const char **error
 );
 
 void NesEmulator_load_game_data(
-  NesEmulator *emulator, NesROM rom, char **error
+  NesEmulator *emulator, NesROM rom, const char **error
 );
 
 void NesEmulator_dump(NesEmulator *emulator);

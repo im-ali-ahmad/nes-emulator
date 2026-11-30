@@ -78,7 +78,7 @@ bool NesEmulator_get_button_state(
 }
 
 void NesEmulator_load_game_file(
-  NesEmulator *emu, char *filename, char **error
+  NesEmulator *emu, char *filename, const char **error
 ) {
   if (validate_emulator(emu)) {
     FILE *file = fopen(filename, "rb");
@@ -125,7 +125,9 @@ void NesEmulator_load_game_file(
   }
 }
 
-void NesEmulator_load_game_data(NesEmulator *emu, NesROM rom, char **error) {
+void NesEmulator_load_game_data(
+  NesEmulator *emu, NesROM rom, const char **error
+) {
   if (validate_emulator(emu)) {
     if (emu->memory->cartridge) {
       NesCartridge_dump(emu->memory->cartridge);

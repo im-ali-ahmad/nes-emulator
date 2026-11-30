@@ -8,16 +8,17 @@
 #define CHR_UNIT (8 * 1024)
 #define RAM_UNIT 64
 
-static void set_error(char **error, const char *message) {
+static void set_error(const char **error, const char *message) {
   if (!error) {
     return;
   }
 
   size_t length = strlen(message) + 1;
-  *error        = malloc(length);
+  char  *buffer = malloc(length);
 
-  if (*error) {
-    memcpy(*error, message, length);
+  if (buffer) {
+    memcpy(buffer, message, length);
+    *error = buffer;
   }
 }
 
@@ -110,7 +111,7 @@ build_ram(private_NesMemory *memory, size ram_size, size nvram_size) {
          memory_allocate(&memory->nvram, nvram_size);
 }
 
-NesCartridge *NesCartridge_build(Memory rom_data, char **error) {
+NesCartridge *NesCartridge_build(Memory rom_data, const char **error) {
   if (error) {
     *error = NULL;
   }
@@ -302,6 +303,11 @@ NesCartridge *NesCartridge_build(Memory rom_data, char **error) {
     goto fail;
   }
 
+  cart->mapper = Mapper_new(cart, error);
+  if (!cart->mapper) {
+    goto fail;
+  }
+
   return cart;
 
 fail:
@@ -324,5 +330,37 @@ void NesCartridge_dump(NesCartridge *cartridge) {
 
   Memory_dump(&cartridge->trainer);
 
+  if (cartridge->mapper) {
+    Mapper_dump(cartridge->mapper);
+  }
+
   free(cartridge);
+}
+
+void Cartridge_read_cpu(NesCartridge *c, u16 addr, u8 *val) {
+  Mapper_read_cpu(c->mapper, addr, val);
+}
+
+void Cartridge_write_cpu(NesCartridge *c, u16 addr, u8 val) {
+  Mapper_write_cpu(c->mapper, addr, val);
+}
+
+void Cartridge_read_ppu(NesCartridge *c, u16 addr, u8 *val) {
+  Mapper_read_ppu(c->mapper, addr, val);
+}
+
+void Cartridge_write_ppu(NesCartridge *c, u16 addr, u8 val) {
+  Mapper_write_ppu(c->mapper, addr, val);
+}
+
+bool Cartridge_irqLine(NesCartridge *c) {
+  return Mapper_irqLine(c->mapper);
+}
+
+void Cartridge_notifyScanline(NesCartridge *c) {
+  Mapper_notifyScanline(c->mapper);
+}
+
+void Cartridge_latch(NesCartridge *c, u8 val) {
+  Mapper_latch(c->mapper, val);
 }

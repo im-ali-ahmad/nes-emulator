@@ -6,7 +6,7 @@ static class Mapper *cast(struct Mapper *mapper) {
 
 struct Mapper *Mapper_new(NesCartridge *cartridge, const char **error) {
   switch (cartridge->mapper_id) {
-    case 0x001:
+    case 0x000:
       return (struct Mapper *)(new NROM(cartridge));
 
     default:

@@ -27,7 +27,17 @@ typedef struct NesCartridge {
   bool has_trainer : 1;
 } NesCartridge;
 
-NesCartridge *NesCartridge_build(Memory rom_data, char **error);
+NesCartridge *NesCartridge_build(Memory rom_data, const char **error);
 void          NesCartridge_dump(NesCartridge *cartridge);
+
+void Cartridge_read_cpu(NesCartridge *cartridge, u16 addr, u8 *val);
+void Cartridge_write_cpu(NesCartridge *cartridge, u16 addr, u8 val);
+
+void Cartridge_read_ppu(NesCartridge *cartridge, u16 addr, u8 *val);
+void Cartridge_write_ppu(NesCartridge *cartridge, u16 addr, u8 val);
+
+bool Cartridge_irqLine(NesCartridge *cartridge);
+void Cartridge_notifyScanline(NesCartridge *cartridge);
+void Cartridge_latch(NesCartridge *cartridge, u8 val);
 
 #endif
