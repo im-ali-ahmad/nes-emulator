@@ -1,7 +1,7 @@
 #ifndef CARTRIDGE_H
 #define CARTRIDGE_H
 
-#include "../types.h"
+#include "mapper.hpp"
 
 typedef struct private_NesMemory {
   Memory rom;
@@ -16,6 +16,8 @@ typedef struct NesCartridge {
 
   NesMirroring mirror;
   NesRegion    region;
+
+  struct Mapper *mapper;
 
   u16 mapper_id;
   u8  submapper_id;

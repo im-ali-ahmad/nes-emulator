@@ -1,0 +1,48 @@
+#include "mappers/nrom.cpp"
+
+static class Mapper *cast(struct Mapper *mapper) {
+  return reinterpret_cast<class Mapper *>(mapper);
+}
+
+struct Mapper *Mapper_new(NesCartridge *cartridge, const char **error) {
+  switch (cartridge->mapper_id) {
+    case 0x001:
+      return (struct Mapper *)(new NROM(cartridge));
+
+    default:
+      *error = "Mapper is not supported.";
+      return NULL;
+  }
+}
+
+void Mapper_read_cpu(struct Mapper *mapper, u16 addr, u8 *val) {
+  cast(mapper)->read_cpu(addr, val);
+}
+
+void Mapper_write_cpu(struct Mapper *mapper, u16 addr, u8 val) {
+  cast(mapper)->write_cpu(addr, val);
+}
+
+void Mapper_read_ppu(struct Mapper *mapper, u16 addr, u8 *val) {
+  cast(mapper)->read_ppu(addr, val);
+}
+
+void Mapper_write_ppu(struct Mapper *mapper, u16 addr, u8 val) {
+  cast(mapper)->write_ppu(addr, val);
+}
+
+bool Mapper_irqLine(struct Mapper *mapper) {
+  return cast(mapper)->irqLine();
+}
+
+void Mapper_notifyScanline(struct Mapper *mapper) {
+  cast(mapper)->notifyScanline();
+}
+
+void Mapper_latch(struct Mapper *mapper, u8 val) {
+  cast(mapper)->latch(val);
+}
+
+void Mapper_dump(struct Mapper *mapper) {
+  delete cast(mapper);
+}

@@ -15,3 +15,5 @@ FULL PROJECT:
   6. ppu/ppu_DENDY.c
   7. mmu.c
   8. emulator.c
+
+  9. cartridge/mapper.cpp [INCLUDES ALL MAPPERS]
