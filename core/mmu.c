@@ -148,6 +148,10 @@ GlobalMemory *GlobalMemory_new(
     mem->emulator  = emu;
     mem->cartridge = NULL;
 
+    mem->audio_rate     = audio_rate;
+    mem->on_audio_ready = on_audio_ready;
+    mem->on_frame_ready = on_frame_ready;
+
     if (!(mem->cpu && mem->ppu)) {
       goto fail;
     }

@@ -51,6 +51,41 @@ typedef struct NesPPU {
   u8 sprite_x_counter[8];
   u8 sprite_attributes[8];
 
+  u8 eval_n;
+  u8 eval_m;
+  u8 eval_latch;
+  u8 eval_sec_addr;
+  u8 eval_sprite_count;
+
+  u8 oam_bus;
+  u8 oam_bus_decay;
+
+  u8  sprite_fetch_y;
+  u8  sprite_fetch_tile;
+  u8  sprite_fetch_attributes;
+  u8  sprite_fetch_x;
+  u8  sprite_fetch_low;
+  u8  sprite_fetch_high;
+  u16 sprite_fetch_address;
+
+  u8 bg_pixel;
+  u8 bg_palette;
+
+  u8 sprite_pixel;
+  u8 sprite_palette;
+  u8 sprite_priority;
+
+  u8 nmi_delay;
+
+  u16 io_bus_decay[8];
+
+  bool eval_copying : 1;
+  bool eval_overflow_mode : 1;
+  bool eval_done : 1;
+  bool eval_sprite_zero : 1;
+  bool sprite_zero_next : 1;
+  bool suppress_vblank : 1;
+
   bool vblank : 1;
   bool sprite_zero_hit : 1;
   bool sprite_overflow : 1;
