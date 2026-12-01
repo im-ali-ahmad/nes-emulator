@@ -10,7 +10,9 @@ struct Mapper *Mapper_new(NesCartridge *cartridge, const char **error) {
       return (struct Mapper *)(new NROM(cartridge));
 
     default:
-      *error = "Mapper is not supported.";
+      if (error) {
+        *error = "Mapper is not supported.";
+      }
       return NULL;
   }
 }

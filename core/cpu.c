@@ -1,5 +1,7 @@
 #include "cpu/cpu.h"
 
+#include <string.h>
+
 NesCPU *NesCPU_new(
   GlobalMemory *memory, ReadMemory read, WriteMemory write, ClockMemory clock
 ) {
@@ -12,6 +14,23 @@ NesCPU *NesCPU_new(
   }
 
   return cpu;
+}
+
+void NesCPU_reset(NesCPU *cpu) {
+  if (!cpu) {
+    return;
+  }
+
+  GlobalMemory *memory = cpu->memory;
+  ReadMemory read      = cpu->read;
+  WriteMemory write    = cpu->write;
+  ClockMemory clock    = cpu->clock;
+
+  memset(cpu, 0, sizeof(NesCPU));
+  cpu->memory = memory;
+  cpu->read   = read;
+  cpu->write  = write;
+  cpu->clock  = clock;
 }
 
 typedef enum NesCPUFlag {

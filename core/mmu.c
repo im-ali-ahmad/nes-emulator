@@ -136,7 +136,7 @@ GlobalMemory *GlobalMemory_new(
   AudioCallback        on_audio_ready,
   FrameCallback        on_frame_ready
 ) {
-  if (!(emu && on_audio_ready && on_frame_ready)) {
+  if (!(emu && audio_rate && on_audio_ready && on_frame_ready)) {
     return NULL;
   }
 
@@ -171,9 +171,14 @@ static inline bool validate_memory(GlobalMemory *m) {
 }
 
 void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart) {
-  if (validate_memory(mem) && cart) {
+  if (validate_memory(mem) && cart && mem->audio_rate) {
+    if (mem->cartridge && mem->cartridge != cart) {
+      NesCartridge_dump(mem->cartridge);
+    }
+
     mem->cartridge = cart;
 
+    NesCPU_reset(mem->cpu);
     mem->cpu->steps = 0;
     NesPPU_reset(mem->ppu);
 
@@ -200,9 +205,26 @@ void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart) {
 }
 
 void GlobalMemory_dump(GlobalMemory *mem) {
-  if (validate_memory(mem)) {
-    mem->cpu ? free(mem->cpu) : 0;
-    mem->ppu ? free(mem->ppu) : 0;
+  if (mem) {
+    if (mem->cartridge) {
+      NesCartridge_dump(mem->cartridge);
+      mem->cartridge = NULL;
+    }
+
+    if (mem->cpu) {
+      free(mem->cpu);
+      mem->cpu = NULL;
+    }
+
+    if (mem->ppu) {
+      free(mem->ppu);
+      mem->ppu = NULL;
+    }
+
+    mem->emulator = NULL;
+    mem->on_audio_ready = NULL;
+    mem->on_frame_ready = NULL;
+    mem->audio_rate = 0;
     free(mem);
   }
 }

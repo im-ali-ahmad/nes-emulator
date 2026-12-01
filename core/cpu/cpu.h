@@ -40,6 +40,7 @@ typedef struct NesCPU {
 NesCPU *NesCPU_new(
   GlobalMemory *memory, ReadMemory read, WriteMemory write, ClockMemory clock
 );
+void NesCPU_reset(NesCPU *cpu);
 void NesCPU_execute(NesCPU *cpu);
 
 #endif

@@ -29,7 +29,9 @@ static void on_frame(framebuffer buffer) {
 
 static int emulate(void *data) {
   NesEmulator *emulator = data;
-  GlobalMemory_run(emulator->memory);
+  while (running) {
+    GlobalMemory_run(emulator->memory);
+  }
   return 0;
 }
 
@@ -225,7 +227,9 @@ int main(int argc, char **argv) {
     SDL_RenderPresent(renderer);
   }
 
-  SDL_DetachThread(thread);
+  SDL_WaitThread(thread, NULL);
+
+  NesEmulator_dump(emulator);
 
   SDL_DestroyMutex(frame_mutex);
   SDL_DestroyTexture(texture);

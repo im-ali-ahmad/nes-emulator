@@ -14,6 +14,10 @@ NesPPU *NesPPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write) {
 }
 
 void NesPPU_reset(NesPPU *ppu) {
+  if (!ppu) {
+    return;
+  }
+
   GlobalMemory *memory = ppu->memory;
   ReadMemory    read   = ppu->read;
   WriteMemory   write  = ppu->write;

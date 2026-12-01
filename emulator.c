@@ -2,9 +2,206 @@
 
 #include <stdio.h>
 
-const static u32 COLOR_PALETTE_NTSC[64];
-const static u32 COLOR_PALETTE_PAL[64];
-const static u32 COLOR_PALETTE_DENDY[64];
+const static u32 COLOR_PALETTE_NTSC[64] = {
+  0xFF545454,
+  0xFF001E74,
+  0xFF081090,
+  0xFF300088,
+  0xFF440064,
+  0xFF5C0030,
+  0xFF540400,
+  0xFF3C1800,
+  0xFF202A00,
+  0xFF083A00,
+  0xFF004000,
+  0xFF003C00,
+  0xFF00323C,
+  0xFF000000,
+  0xFF000000,
+  0xFF000000,
+  0xFF989698,
+  0xFF084CC4,
+  0xFF3032EC,
+  0xFF5C1EE4,
+  0xFF8814B0,
+  0xFFA01464,
+  0xFF982220,
+  0xFF783C00,
+  0xFF545A00,
+  0xFF287200,
+  0xFF087C00,
+  0xFF007628,
+  0xFF006678,
+  0xFF000000,
+  0xFF000000,
+  0xFF000000,
+  0xFFECEEEC,
+  0xFF4C9AEC,
+  0xFF787CEC,
+  0xFFB062EC,
+  0xFFE454EC,
+  0xFFEC58B4,
+  0xFFEC6A64,
+  0xFFD48820,
+  0xFFA0AA00,
+  0xFF74C400,
+  0xFF4CD020,
+  0xFF38CC6C,
+  0xFF38B4CC,
+  0xFF3C3C3C,
+  0xFF000000,
+  0xFF000000,
+  0xFFECEEEC,
+  0xFFA8CCEC,
+  0xFFBCBCEC,
+  0xFFD4B2EC,
+  0xFFECAEEC,
+  0xFFECAED4,
+  0xFFECB4B0,
+  0xFFE4C490,
+  0xFFCCD278,
+  0xFFB4DE78,
+  0xFFA8E290,
+  0xFF98E2B4,
+  0xFFA0D6E4,
+  0xFFA0A2A0,
+  0xFF000000,
+  0xFF000000,
+};
+
+const static u32 COLOR_PALETTE_PAL[64] = {
+  0xFF717372,
+  0xFF002F8E,
+  0xFF1015B4,
+  0xFF3700AF,
+  0xFF62008E,
+  0xFF750047,
+  0xFF710200,
+  0xFF5F1C00,
+  0xFF3B3800,
+  0xFF0E4B00,
+  0xFF005700,
+  0xFF005902,
+  0xFF004649,
+  0xFF000000,
+  0xFF000000,
+  0xFF000000,
+  0xFFBEBEBE,
+  0xFF1068E2,
+  0xFF3F45FF,
+  0xFF772AFF,
+  0xFFA81CE1,
+  0xFFC21E89,
+  0xFFC23128,
+  0xFFA65000,
+  0xFF767300,
+  0xFF3F8E00,
+  0xFF0F9D00,
+  0xFF00992A,
+  0xFF00878E,
+  0xFF000000,
+  0xFF000000,
+  0xFF000000,
+  0xFFFFFFFF,
+  0xFF6AC2FF,
+  0xFF999EFF,
+  0xFFD284FF,
+  0xFFFF76FF,
+  0xFFFF78E5,
+  0xFFFF8B82,
+  0xFFFFAA2F,
+  0xFFD0CD00,
+  0xFF99E800,
+  0xFF6AF730,
+  0xFF4CF384,
+  0xFF4EE1E8,
+  0xFF585A57,
+  0xFF000000,
+  0xFF000000,
+  0xFFFFFFFF,
+  0xFFCEF3FF,
+  0xFFE4E7FF,
+  0xFFF8D9FF,
+  0xFFFFD4FF,
+  0xFFFFD6FF,
+  0xFFFFDCD7,
+  0xFFFFEAB6,
+  0xFFF7F6A1,
+  0xFFE3FFA4,
+  0xFFCFFFB6,
+  0xFFC2FFD9,
+  0xFFC4FFFF,
+  0xFFC9C9C9,
+  0xFF000000,
+  0xFF000000,
+};
+
+const static u32 COLOR_PALETTE_DENDY[64] = {
+  0xFF717372,
+  0xFF002F8E,
+  0xFF1015B4,
+  0xFF3700AF,
+  0xFF62008E,
+  0xFF750047,
+  0xFF710200,
+  0xFF5F1C00,
+  0xFF3B3800,
+  0xFF0E4B00,
+  0xFF005700,
+  0xFF005902,
+  0xFF004649,
+  0xFF000000,
+  0xFF000000,
+  0xFF000000,
+  0xFFBEBEBE,
+  0xFF1068E2,
+  0xFF3F45FF,
+  0xFF772AFF,
+  0xFFA81CE1,
+  0xFFC21E89,
+  0xFFC23128,
+  0xFFA65000,
+  0xFF767300,
+  0xFF3F8E00,
+  0xFF0F9D00,
+  0xFF00992A,
+  0xFF00878E,
+  0xFF000000,
+  0xFF000000,
+  0xFF000000,
+  0xFFFFFFFF,
+  0xFF6AC2FF,
+  0xFF999EFF,
+  0xFFD284FF,
+  0xFFFF76FF,
+  0xFFFF78E5,
+  0xFFFF8B82,
+  0xFFFFAA2F,
+  0xFFD0CD00,
+  0xFF99E800,
+  0xFF6AF730,
+  0xFF4CF384,
+  0xFF4EE1E8,
+  0xFF585A57,
+  0xFF000000,
+  0xFF000000,
+  0xFFFFFFFF,
+  0xFFCEF3FF,
+  0xFFE4E7FF,
+  0xFFF8D9FF,
+  0xFFFFD4FF,
+  0xFFFFD6FF,
+  0xFFFFDCD7,
+  0xFFFFEAB6,
+  0xFFF7F6A1,
+  0xFFE3FFA4,
+  0xFFCFFFB6,
+  0xFFC2FFD9,
+  0xFFC4FFFF,
+  0xFFC9C9C9,
+  0xFF000000,
+  0xFF000000,
+};
 
 static inline bool validate_emulator(NesEmulator *emu) {
   return emu && emu->memory && emu->memory->cpu && emu->memory->ppu &&
@@ -40,9 +237,17 @@ NesEmulator *NesEmulator_new(
   OnAudioReady *on_audio_ready,
   OnFrameReady *on_frame_ready
 ) {
+  if (!audio_sample_rate || !on_audio_ready || !on_frame_ready) {
+    return NULL;
+  }
+
   NesEmulator *emu = (NesEmulator *)calloc(1, sizeof(NesEmulator));
 
   if (emu) {
+    emu->on_audio_ready = on_audio_ready;
+    emu->on_frame_ready = on_frame_ready;
+    emu->palette        = COLOR_PALETTE_NTSC;
+
     emu->memory =
       GlobalMemory_new(emu, audio_sample_rate, audioready, frameready);
     if (!validate_emulator(emu)) {
@@ -80,6 +285,10 @@ bool NesEmulator_get_button_state(
 void NesEmulator_load_game_file(
   NesEmulator *emu, char *filename, const char **error
 ) {
+  if (error) {
+    *error = NULL;
+  }
+
   if (validate_emulator(emu)) {
     FILE *file = fopen(filename, "rb");
 
@@ -128,11 +337,11 @@ void NesEmulator_load_game_file(
 void NesEmulator_load_game_data(
   NesEmulator *emu, NesROM rom, const char **error
 ) {
-  if (validate_emulator(emu)) {
-    if (emu->memory->cartridge) {
-      NesCartridge_dump(emu->memory->cartridge);
-    }
+  if (error) {
+    *error = NULL;
+  }
 
+  if (validate_emulator(emu)) {
     NesCartridge *cartridge =
       NesCartridge_build((Memory){rom.data, rom.qty}, error);
 
@@ -163,13 +372,13 @@ void NesEmulator_load_game_data(
 void NesEmulator_dump(NesEmulator *emu) {
   if (emu) {
     if (emu->memory) {
-      if (emu->memory->cartridge) {
-        NesCartridge_dump(emu->memory->cartridge);
-      }
-
       GlobalMemory_dump(emu->memory);
+      emu->memory = NULL;
     }
 
+    emu->on_audio_ready = NULL;
+    emu->on_frame_ready = NULL;
+    emu->palette        = NULL;
     free(emu);
   }
 }

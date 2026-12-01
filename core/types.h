@@ -54,8 +54,13 @@ inline Memory Memory_new(size qty) {
 }
 
 inline void Memory_dump(Memory *mem) {
-  if (mem->content) {
-    free(mem->content);
+  if (mem) {
+    if (mem->content) {
+      free(mem->content);
+      mem->content = NULL;
+    }
+
+    mem->qty = 0;
   }
 }
 

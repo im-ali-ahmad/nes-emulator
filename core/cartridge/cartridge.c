@@ -332,6 +332,7 @@ void NesCartridge_dump(NesCartridge *cartridge) {
 
   if (cartridge->mapper) {
     Mapper_dump(cartridge->mapper);
+    cartridge->mapper = NULL;
   }
 
   free(cartridge);
