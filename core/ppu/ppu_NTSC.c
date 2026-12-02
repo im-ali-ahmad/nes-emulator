@@ -296,8 +296,9 @@ static void evaluate_sprites(NesPPU *p) {
 }
 
 static void render_pixel(NesPPU *p) {
-  u16 x = p->dot - 1;
-  u16 y = p->scanline;
+  u16  x             = p->dot - 1;
+  u16  y             = p->scanline;
+  bool sprite_output = (p->mask & 0x10) && (x >= 8 || (p->mask & 0x04));
 
   u8 bg_pixel   = 0;
   u8 bg_palette = 0;
@@ -330,7 +331,7 @@ static void render_pixel(NesPPU *p) {
       p->sprite_pattern_low[i] <<= 1;
       p->sprite_pattern_high[i] <<= 1;
 
-      if (pixel && !sprite_pixel) {
+      if (pixel && !sprite_pixel && sprite_output) {
         sprite_pixel = pixel;
 
         sprite_palette = p->sprite_attributes[i] & 0x03;
@@ -442,6 +443,11 @@ static void sprite_pipeline(NesPPU *p) {
 }
 
 void private_NesPPU_tick_NTSC(NesPPU *p) {
+  if (!p->steps) {
+    p->scanline = NTSC_PRERENDER;
+    p->dot      = 0;
+  }
+
   p->steps++;
 
   if (p->nmi_delay) {
