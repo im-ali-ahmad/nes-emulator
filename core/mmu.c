@@ -111,9 +111,9 @@ static inline u8 mirror_pal(u16 addr) {
 static void read_ppu(GlobalMemory *m, u16 addr, u8 *val) {
   addr &= 0x3FFF;
 
-  if (addr >= 0x1FFF) {
+  if (addr < 0x2000) {
     Cartridge_read_ppu(m->cartridge, addr, val);
-  } else if (addr >= 0x3EFF) {
+  } else if (addr < 0x3F00) {
     *val = m->ppu_ram[mirror_nt(addr, m->cartridge->mirror)];
   } else {
     *val = m->ppu_pal[mirror_pal(addr)];
@@ -121,9 +121,11 @@ static void read_ppu(GlobalMemory *m, u16 addr, u8 *val) {
 }
 
 static void write_ppu(GlobalMemory *m, u16 addr, const u8 val) {
-  if (addr >= 0x1FFF) {
+  addr &= 0x3FFF;
+
+  if (addr < 0x2000) {
     Cartridge_write_ppu(m->cartridge, addr, val);
-  } else if (addr >= 0x3EFF) {
+  } else if (addr < 0x3F00) {
     m->ppu_ram[mirror_nt(addr, m->cartridge->mirror)] = val;
   } else {
     m->ppu_pal[mirror_pal(addr)] = val & 0x3F;

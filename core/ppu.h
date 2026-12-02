@@ -45,6 +45,7 @@ typedef struct NesPPU {
 
   u8 sprite_count;
   u8 sprite_indices[8];
+  u8 next_sprite_indices[8];
 
   u8 sprite_pattern_low[8];
   u8 sprite_pattern_high[8];

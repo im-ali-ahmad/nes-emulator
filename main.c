@@ -16,21 +16,49 @@ static SDL_mutex    *frame_mutex;
 
 static u32  frame_data[61440];
 static bool running = true;
+static Uint64 emulation_frame_deadline;
+static Uint64 emulation_frame_duration;
 
 static void on_audio(f64 sample) {
   (void)sample;
+}
+
+static void pace_emulation(void) {
+  Uint64 frequency = SDL_GetPerformanceFrequency();
+  Uint64 now = SDL_GetPerformanceCounter();
+
+  if (!emulation_frame_duration) {
+    emulation_frame_duration = frequency / 60;
+  }
+
+  if (!emulation_frame_deadline) {
+    emulation_frame_deadline = now;
+    return;
+  }
+
+  Uint64 deadline = emulation_frame_deadline + emulation_frame_duration;
+  while (now < deadline) {
+    Uint64 remaining_ms = (deadline - now) * 1000 / frequency;
+    if (remaining_ms > 1) {
+      SDL_Delay((Uint32)(remaining_ms - 1));
+    }
+    now = SDL_GetPerformanceCounter();
+  }
+
+  emulation_frame_deadline = now;
 }
 
 static void on_frame(framebuffer buffer) {
   SDL_LockMutex(frame_mutex);
   memcpy(frame_data, buffer, sizeof(frame_data));
   SDL_UnlockMutex(frame_mutex);
+  pace_emulation();
 }
 
 static int emulate(void *data) {
   NesEmulator *emulator = data;
   while (running) {
-    GlobalMemory_run(emulator->memory);
+    NesEmulator_run(emulator);
   }
   return 0;
 }
@@ -188,9 +216,13 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  SDL_Event event;
+  SDL_Event    event;
+  const Uint64 performance_frequency = SDL_GetPerformanceFrequency();
+  const Uint64 frame_duration        = performance_frequency / 60;
 
   while (running) {
+    Uint64 frame_start = SDL_GetPerformanceCounter();
+
     while (SDL_PollEvent(&event)) {
       switch (event.type) {
         case SDL_QUIT:
@@ -225,6 +257,16 @@ int main(int argc, char **argv) {
     SDL_RenderClear(renderer);
     SDL_RenderCopy(renderer, texture, NULL, NULL);
     SDL_RenderPresent(renderer);
+
+    Uint64 frame_deadline = frame_start + frame_duration;
+    Uint64 now;
+    while ((now = SDL_GetPerformanceCounter()) < frame_deadline) {
+      Uint64 remaining_ms =
+        (frame_deadline - now) * 1000 / performance_frequency;
+      if (remaining_ms > 1) {
+        SDL_Delay((Uint32)(remaining_ms - 1));
+      }
+    }
   }
 
   SDL_WaitThread(thread, NULL);

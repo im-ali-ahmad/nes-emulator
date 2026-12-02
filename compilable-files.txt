@@ -6,7 +6,7 @@ CPU TEST BLARGG (EXE):
   1. cpu.c
   2. cpu/blargg.c
 
-FULL PROJECT:
+FULL PROJECT (SO):
   1. cpu.c
   2. ppu.c
   3. cartridge/cartridge.c
@@ -17,3 +17,17 @@ FULL PROJECT:
   8. emulator.c
 
   9. cartridge/mapper.cpp [INCLUDES ALL MAPPERS]
+
+FULL PROJECT (EXE):
+  1. cpu.c
+  2. ppu.c
+  3. cartridge/cartridge.c
+  4. ppu/ppu_NTSC.c
+  5. ppu/ppu_PAL.c
+  6. ppu/ppu_DENDY.c
+  7. mmu.c
+  8. emulator.c
+
+  9. main.c
+
+  10. cartridge/mapper.cpp [INCLUDES ALL MAPPERS]

@@ -1,5 +1,7 @@
 #include "emulator.h"
 
+#include "core/mmu.h"
+
 #include <stdio.h>
 
 const static u32 COLOR_PALETTE_NTSC[64] = {
@@ -380,5 +382,11 @@ void NesEmulator_dump(NesEmulator *emu) {
     emu->on_frame_ready = NULL;
     emu->palette        = NULL;
     free(emu);
+  }
+}
+
+void NesEmulator_run(NesEmulator *emu) {
+  if (validate_emulator_full(emu)) {
+    GlobalMemory_run(emu->memory);
   }
 }

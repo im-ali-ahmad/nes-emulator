@@ -1,7 +1,7 @@
 #ifndef EMULATOR_H
 #define EMULATOR_H
 
-#include "core/mmu.h"
+#include "core/types.h"
 
 typedef u32 framebuffer[61440];
 
@@ -53,6 +53,7 @@ void NesEmulator_load_game_data(
   NesEmulator *emulator, NesROM rom, const char **error
 );
 
+void NesEmulator_run(NesEmulator *emulator);
 void NesEmulator_dump(NesEmulator *emulator);
 
 #endif

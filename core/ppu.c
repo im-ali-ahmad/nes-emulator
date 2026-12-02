@@ -57,11 +57,12 @@ bool private_NesPPU_rendering(NesPPU *p) {
 
   return (p->mask & 0x18) &&
          ((p->scanline < 240) || (p->scanline == pre_render)) &&
-         (p->dot >= 1 && p->dot <= 320);
+         (p->dot >= 1 && p->dot <= 336);
 }
 
 void private_NesPPU_update_nmi(NesPPU *p) {
-  p->nmi_output = p->nmi_occurred && (p->control & 0x80);
+  p->nmi_output =
+    p->nmi_occurred && !p->nmi_delay && (p->control & 0x80);
 }
 
 void private_NesPPU_increment_x(NesPPU *p) {
@@ -134,6 +135,7 @@ void NesPPU_write_register(NesPPU *p, u8 reg, u8 val) {
     case 4:
       if (rendering(p)) {
         p->oam_data = val;
+        p->oam_bus  = val;
         p->oam_addr += 4;
       } else {
         p->primary_oam[p->oam_addr++] = val;
@@ -180,8 +182,13 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val) {
 
       p->vblank       = false;
       p->nmi_occurred = false;
+      p->nmi_delay    = 0;
       p->status &= 0x7F;
       p->write_toggle = false;
+
+      if (p->scanline == 241 && p->dot <= 1) {
+        p->suppress_vblank = true;
+      }
 
       update_nmi(p);
 
@@ -190,7 +197,7 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val) {
 
     case 4:
       if (rendering(p)) {
-        *val = p->oam_data;
+        *val = p->oam_bus;
       } else {
         *val = p->primary_oam[p->oam_addr];
       }
