@@ -25,7 +25,7 @@ static const f64 TND_OUT[] = {
   0.73, 0.73, 0.73, 0.73, 0.74, 0.74, 0.74, 0.74,
 };
 
-NesAPU *NesAPU_new(GlobalMemory *memory, NesRegion region) {
+NesAPU *NesAPU_new(GlobalMemory *memory) {
   if (!memory) {
     return NULL;
   }
@@ -34,10 +34,13 @@ NesAPU *NesAPU_new(GlobalMemory *memory, NesRegion region) {
 
   if (apu) {
     apu->memory = memory;
-    apu->region = region;
   }
 
   return apu;
+}
+
+void NesAPU_change_region(NesAPU *apu, NesRegion region) {
+  apu->region = region;
 }
 
 void NesAPU_tick(NesAPU *apu) {}

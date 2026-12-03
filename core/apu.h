@@ -16,7 +16,8 @@ typedef struct NesAPU {
   } sample_pieces;
 } NesAPU;
 
-NesAPU *NesAPU_new(GlobalMemory *memory, NesRegion region);
+NesAPU *NesAPU_new(GlobalMemory *memory);
+void    NesAPU_change_region(NesAPU *apu, NesRegion region);
 void    NesAPU_tick(NesAPU *apu);
 
 u8   NesAPU_read_status(NesAPU *apu);

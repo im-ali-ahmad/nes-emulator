@@ -53,8 +53,8 @@ static inline bool validate_emulator(NesEmulator *emu) {
          emu->memory->cpu->read && emu->memory->cpu->write &&
          emu->memory->cpu->clock && emu->memory->ppu->memory &&
          emu->memory->ppu->read && emu->memory->ppu->write &&
-         emu->on_audio_ready && emu->on_frame_ready;
-  /*&& emu->memory->apu && emu->memory->apu->memory*/
+         emu->on_audio_ready && emu->on_frame_ready && emu->memory->apu &&
+         emu->memory->apu->memory;
 }
 
 static inline bool validate_emulator_full(NesEmulator *emu) {

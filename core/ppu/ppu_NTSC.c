@@ -1,4 +1,3 @@
-
 #include "../ppu.h"
 
 #define read private_NesPPU_read

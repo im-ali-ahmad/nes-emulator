@@ -151,7 +151,7 @@ GlobalMemory *GlobalMemory_new(
   if (mem) {
     mem->cpu       = NesCPU_new(mem, read_cpu, write_cpu, clock);
     mem->ppu       = NesPPU_new(mem, read_ppu, write_ppu);
-    mem->apu       = NesAPU_new(mem, mem->cartridge->region);
+    mem->apu       = NesAPU_new(mem);
     mem->emulator  = emu;
     mem->cartridge = NULL;
 
@@ -174,7 +174,7 @@ fail:
 }
 
 static inline bool validate_memory(GlobalMemory *m) {
-  return m && m->cpu && m->ppu && m->emulator;
+  return m && m->cpu && m->ppu && m->apu && m->emulator;
 }
 
 void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart) {
@@ -184,6 +184,7 @@ void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart) {
     }
 
     mem->cartridge = cart;
+    NesAPU_change_region(mem->apu, cart->region);
 
     NesCPU_reset(mem->cpu);
     mem->cpu->steps = 0;

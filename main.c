@@ -1,7 +1,9 @@
-
 #include "emulator.h"
 
 #include <SDL2/SDL.h>
+#include <math.h>
+#include <stdatomic.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -9,43 +11,102 @@
 #define WIDTH 256
 #define HEIGHT 240
 
-static SDL_Window   *window;
-static SDL_Renderer *renderer;
-static SDL_Texture  *texture;
-static SDL_mutex    *frame_mutex;
+#define AUDIO_RATE 48000
+#define AUDIO_CHANNELS 1
+#define AUDIO_SAMPLES 512
+#define AUDIO_BUFFER_SIZE 16384
+#define AUDIO_BUFFER_MASK (AUDIO_BUFFER_SIZE - 1)
 
-static u32    frame_data[61440];
-static bool   running = true;
+static SDL_Window       *window;
+static SDL_Renderer     *renderer;
+static SDL_Texture      *texture;
+static SDL_mutex        *frame_mutex;
+static SDL_AudioDeviceID audio_device;
+static SDL_Thread       *emulation_thread;
+
+static u32   frame_data[WIDTH * HEIGHT];
+static float audio_buffer[AUDIO_BUFFER_SIZE];
+
+static atomic_uint audio_read;
+static atomic_uint audio_write;
+static atomic_bool running = true;
+
 static Uint64 emulation_frame_deadline;
 static Uint64 emulation_frame_duration;
 
+static bool renderer_vsync;
+
 static void on_audio(f64 sample) {
-  (void)sample;
-}
-
-static void pace_emulation(void) {
-  Uint64 frequency = SDL_GetPerformanceFrequency();
-  Uint64 now       = SDL_GetPerformanceCounter();
-
-  if (!emulation_frame_duration) {
-    emulation_frame_duration = frequency / 60;
-  }
-
-  if (!emulation_frame_deadline) {
-    emulation_frame_deadline = now;
+  if (!isfinite(sample)) {
     return;
   }
 
-  Uint64 deadline = emulation_frame_deadline + emulation_frame_duration;
-  while (now < deadline) {
-    Uint64 remaining_ms = (deadline - now) * 1000 / frequency;
+  if (sample > 1.0) {
+    sample = 1.0;
+  } else if (sample < -1.0) {
+    sample = -1.0;
+  }
+
+  unsigned write = atomic_load_explicit(&audio_write, memory_order_relaxed);
+  unsigned read  = atomic_load_explicit(&audio_read, memory_order_acquire);
+
+  if (write - read >= AUDIO_BUFFER_SIZE) {
+    return;
+  }
+
+  audio_buffer[write & AUDIO_BUFFER_MASK] = (float)sample;
+  atomic_store_explicit(&audio_write, write + 1, memory_order_release);
+}
+
+static void audio_callback(void *userdata, Uint8 *stream, int length) {
+  (void)userdata;
+
+  unsigned count = (unsigned)(length / sizeof(float));
+  memset(stream, 0, (size_t)length);
+  unsigned read   = atomic_load_explicit(&audio_read, memory_order_relaxed);
+  unsigned write  = atomic_load_explicit(&audio_write, memory_order_acquire);
+  float   *output = (float *)stream;
+
+  for (unsigned i = 0; i < count; i++) {
+    if (read == write) {
+      break;
+    }
+
+    output[i] = audio_buffer[read & AUDIO_BUFFER_MASK];
+    read++;
+  }
+
+  atomic_store_explicit(&audio_read, read, memory_order_release);
+}
+
+static void pace_emulation(void) {
+  Uint64 now = SDL_GetPerformanceCounter();
+
+  if (!emulation_frame_duration) {
+    return;
+  }
+
+  if (!emulation_frame_deadline) {
+    emulation_frame_deadline = now + emulation_frame_duration;
+  } else {
+    emulation_frame_deadline += emulation_frame_duration;
+  }
+
+  if (now > emulation_frame_deadline + emulation_frame_duration * 2) {
+    emulation_frame_deadline = now + emulation_frame_duration;
+  }
+
+  Uint64 frequency = SDL_GetPerformanceFrequency();
+
+  while (now < emulation_frame_deadline) {
+    Uint64 remaining    = emulation_frame_deadline - now;
+    Uint64 remaining_ms = remaining * 1000 / frequency;
+
     if (remaining_ms > 1) {
       SDL_Delay((Uint32)(remaining_ms - 1));
     }
     now = SDL_GetPerformanceCounter();
   }
-
-  emulation_frame_deadline = now;
 }
 
 static void on_frame(framebuffer buffer) {
@@ -57,9 +118,11 @@ static void on_frame(framebuffer buffer) {
 
 static int emulate(void *data) {
   NesEmulator *emulator = data;
-  while (running) {
+
+  while (atomic_load_explicit(&running, memory_order_relaxed)) {
     NesEmulator_run(emulator);
   }
+
   return 0;
 }
 
@@ -108,17 +171,39 @@ static void set_key(NesEmulator *emulator, SDL_Keycode key, bool state) {
   NesEmulator_set_button_state(emulator, false, button, state);
 }
 
-int main(int argc, char **argv) {
-  if (argc != 2) {
-    fprintf(stderr, "Usage: %s <rom.nes>\n", argv[0]);
-    return 1;
+static bool initialize_audio(void) {
+  SDL_AudioSpec desired  = {0};
+  SDL_AudioSpec obtained = {0};
+
+  desired.freq     = AUDIO_RATE;
+  desired.format   = AUDIO_F32SYS;
+  desired.channels = AUDIO_CHANNELS;
+  desired.samples  = AUDIO_SAMPLES;
+  desired.callback = audio_callback;
+
+  audio_device = SDL_OpenAudioDevice(NULL, 0, &desired, &obtained, 0);
+
+  if (!audio_device) {
+    fprintf(stderr, "Audio initialization failed: %s\n", SDL_GetError());
+
+    return false;
   }
 
-  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS) != 0) {
-    fprintf(stderr, "SDL initialization failed: %s\n", SDL_GetError());
-    return 1;
+  if (
+    obtained.freq != AUDIO_RATE || obtained.format != AUDIO_F32SYS ||
+    obtained.channels != AUDIO_CHANNELS
+  ) {
+    fprintf(stderr, "Unsupported audio device format\n");
+    return false;
   }
 
+  atomic_store(&audio_read, 0);
+  atomic_store(&audio_write, 0);
+
+  return true;
+}
+
+static bool initialize_video(void) {
   window = SDL_CreateWindow(
     "NES Emulator",
     SDL_WINDOWPOS_CENTERED,
@@ -130,8 +215,8 @@ int main(int argc, char **argv) {
 
   if (!window) {
     fprintf(stderr, "Window creation failed: %s\n", SDL_GetError());
-    SDL_Quit();
-    return 1;
+
+    return false;
   }
 
   renderer = SDL_CreateRenderer(
@@ -139,15 +224,28 @@ int main(int argc, char **argv) {
   );
 
   if (!renderer) {
+    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
+  }
+
+  if (!renderer) {
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
   }
 
   if (!renderer) {
     fprintf(stderr, "Renderer creation failed: %s\n", SDL_GetError());
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-    return 1;
+
+    return false;
   }
+
+  SDL_RendererInfo info;
+
+  if (SDL_GetRendererInfo(renderer, &info) == 0) {
+    renderer_vsync = (info.flags & SDL_RENDERER_PRESENTVSYNC) != 0;
+  }
+
+  SDL_RenderSetLogicalSize(renderer, WIDTH, HEIGHT);
+  SDL_RenderSetIntegerScale(renderer, SDL_TRUE);
+  SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 
   texture = SDL_CreateTexture(
     renderer,
@@ -159,74 +257,149 @@ int main(int argc, char **argv) {
 
   if (!texture) {
     fprintf(stderr, "Texture creation failed: %s\n", SDL_GetError());
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-    return 1;
+    return false;
   }
 
+  SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
   frame_mutex = SDL_CreateMutex();
 
   if (!frame_mutex) {
     fprintf(stderr, "Mutex creation failed: %s\n", SDL_GetError());
+    return false;
+  }
+
+  return true;
+}
+
+static void cleanup(NesEmulator *emulator) {
+  atomic_store(&running, false);
+
+  if (emulation_thread) {
+    SDL_WaitThread(emulation_thread, NULL);
+    emulation_thread = NULL;
+  }
+
+  if (audio_device) {
+    SDL_PauseAudioDevice(audio_device, 1);
+    SDL_CloseAudioDevice(audio_device);
+    audio_device = 0;
+  }
+
+  if (emulator) {
+    NesEmulator_dump(emulator);
+  }
+
+  if (frame_mutex) {
+    SDL_DestroyMutex(frame_mutex);
+    frame_mutex = NULL;
+  }
+
+  if (texture) {
     SDL_DestroyTexture(texture);
+    texture = NULL;
+  }
+
+  if (renderer) {
     SDL_DestroyRenderer(renderer);
+    renderer = NULL;
+  }
+
+  if (window) {
     SDL_DestroyWindow(window);
-    SDL_Quit();
+    window = NULL;
+  }
+
+  SDL_Quit();
+}
+
+int main(int argc, char **argv) {
+  if (argc != 2) {
+    fprintf(stderr, "Usage: %s <rom.nes>\n", argv[0]);
     return 1;
   }
 
-  NesEmulator *emulator = NesEmulator_new(44100, on_audio, on_frame);
+  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS) != 0) {
+    fprintf(stderr, "SDL initialization failed: %s\n", SDL_GetError());
+
+    return 1;
+  }
+
+  if (!initialize_video()) {
+    cleanup(NULL);
+    return 1;
+  }
+
+  if (!initialize_audio()) {
+    cleanup(NULL);
+    return 1;
+  }
+
+  NesEmulator *emulator = NesEmulator_new(AUDIO_RATE, on_audio, on_frame);
 
   if (!emulator) {
     fprintf(stderr, "Emulator initialization failed\n");
-    SDL_DestroyMutex(frame_mutex);
-    SDL_DestroyTexture(texture);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
+    cleanup(NULL);
     return 1;
   }
 
   const char *error = NULL;
-
   NesEmulator_load_game_file(emulator, argv[1], &error);
 
   if (error) {
     fprintf(stderr, "ROM loading failed: %s\n", error);
-    NesEmulator_dump(emulator);
-    SDL_DestroyMutex(frame_mutex);
-    SDL_DestroyTexture(texture);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
+
+    cleanup(emulator);
     return 1;
   }
 
-  SDL_Thread *thread = SDL_CreateThread(emulate, "NES Emulation", emulator);
+  if (!isfinite(emulator->FRAME_RATE) || emulator->FRAME_RATE <= 0.0) {
+    fprintf(stderr, "Invalid emulator frame rate\n");
+    cleanup(emulator);
+    return 1;
+  }
 
-  if (!thread) {
+  Uint64 frequency = SDL_GetPerformanceFrequency();
+
+  emulation_frame_duration =
+    (Uint64)((long double)frequency / (long double)emulator->FRAME_RATE);
+
+  if (!emulation_frame_duration) {
+    fprintf(stderr, "Invalid frame duration\n");
+    cleanup(emulator);
+    return 1;
+  }
+
+  emulation_thread = SDL_CreateThread(emulate, "NES Emulation", emulator);
+
+  if (!emulation_thread) {
     fprintf(stderr, "Emulation thread creation failed: %s\n", SDL_GetError());
-    NesEmulator_dump(emulator);
-    SDL_DestroyMutex(frame_mutex);
-    SDL_DestroyTexture(texture);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
+
+    cleanup(emulator);
     return 1;
   }
 
-  SDL_Event    event;
-  const Uint64 performance_frequency = SDL_GetPerformanceFrequency();
-  const Uint64 frame_duration        = performance_frequency / 60;
+  SDL_PauseAudioDevice(audio_device, 0);
 
-  while (running) {
-    Uint64 frame_start = SDL_GetPerformanceCounter();
+  printf(
+    "NES Emulator\n"
+    "ROM: %s\n"
+    "Region frame rate: %.10f FPS\n"
+    "Audio: %d Hz, %d-bit float, mono\n"
+    "Renderer VSync: %s\n",
+    argv[1],
+    emulator->FRAME_RATE,
+    AUDIO_RATE,
+    32,
+    renderer_vsync ? "Enabled" : "Disabled"
+  );
 
+  SDL_Event event;
+
+  while (atomic_load(&running)) {
     while (SDL_PollEvent(&event)) {
       switch (event.type) {
         case SDL_QUIT:
-          running = false;
+          atomic_store(&running, false);
           break;
 
         case SDL_KEYDOWN:
@@ -235,14 +408,16 @@ int main(int argc, char **argv) {
           }
 
           if (event.key.keysym.sym == SDLK_ESCAPE) {
-            running = false;
+            atomic_store(&running, false);
           } else {
             set_key(emulator, event.key.keysym.sym, true);
           }
+
           break;
 
         case SDL_KEYUP:
           set_key(emulator, event.key.keysym.sym, false);
+
           break;
 
         default:
@@ -258,26 +433,11 @@ int main(int argc, char **argv) {
     SDL_RenderCopy(renderer, texture, NULL, NULL);
     SDL_RenderPresent(renderer);
 
-    Uint64 frame_deadline = frame_start + frame_duration;
-    Uint64 now;
-    while ((now = SDL_GetPerformanceCounter()) < frame_deadline) {
-      Uint64 remaining_ms =
-        (frame_deadline - now) * 1000 / performance_frequency;
-      if (remaining_ms > 1) {
-        SDL_Delay((Uint32)(remaining_ms - 1));
-      }
+    if (!renderer_vsync) {
+      SDL_Delay(1);
     }
   }
 
-  SDL_WaitThread(thread, NULL);
-
-  NesEmulator_dump(emulator);
-
-  SDL_DestroyMutex(frame_mutex);
-  SDL_DestroyTexture(texture);
-  SDL_DestroyRenderer(renderer);
-  SDL_DestroyWindow(window);
-  SDL_Quit();
-
+  cleanup(emulator);
   return 0;
 }
