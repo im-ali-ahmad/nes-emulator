@@ -41,12 +41,6 @@ static void on_audio(f64 sample) {
     return;
   }
 
-  if (sample > 1.0) {
-    sample = 1.0;
-  } else if (sample < -1.0) {
-    sample = -1.0;
-  }
-
   unsigned write = atomic_load_explicit(&audio_write, memory_order_relaxed);
   unsigned read  = atomic_load_explicit(&audio_read, memory_order_acquire);
 

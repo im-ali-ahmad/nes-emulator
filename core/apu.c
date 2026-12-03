@@ -325,12 +325,7 @@ f64 NesAPU_generate_sample(NesAPU *apu) {
 
   f64 output = apu->mixer.low_pass_output;
 
-  if (output > 1.0)
-    output = 1.0;
-  if (output < -1.0)
-    output = -1.0;
-
-  return (output + 1.0) * 0.5;
+  return output;
 }
 
 static void write_status(NesAPU *apu, u8 val) {
