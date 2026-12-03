@@ -61,8 +61,8 @@ static inline bool validate_emulator_full(NesEmulator *emu) {
   return validate_emulator(emu) && emu->memory->cartridge;
 }
 
-static inline void audioready(NesEmulator *emu, double sample) {
-  emu->on_audio_ready(sample);
+static inline void audioready(NesEmulator *emu, f64 sample) {
+  emu->on_audio_ready((2.0 * sample) - 1.0);
 }
 
 static inline void frameready(NesEmulator *emu, raw_frame raw) {
