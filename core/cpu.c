@@ -1,5 +1,7 @@
 #include "cpu/cpu.h"
 
+#include "mmu.h"
+
 #include <string.h>
 
 NesCPU *NesCPU_new(

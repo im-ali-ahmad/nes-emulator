@@ -64,6 +64,15 @@ static inline void tick_ppu(GlobalMemory *m) {
 static void clock(GlobalMemory *m) {
   NesAPU_tick(m->apu);
 
+  m->cpu->dmcdma_pending = m->apu->dmc.dma_pending;
+  m->cpu->dmcdma_addr    = m->apu->dmc.dma_addr;
+  m->apu->dmc.dma_val    = m->cpu->dmcdma_val;
+  m->apu->dmc.dma_ready  = m->cpu->dmcdma_ready;
+
+  m->cpu->irq_line = Cartridge_irqLine(m->cartridge) ||
+                     m->apu->frame_counter.irq_pending ||
+                     m->apu->dmc.irq_pending;
+
   m->audio_accum += 1.0;
   if (m->audio_accum >= m->steps_per_sample) {
     m->audio_accum -= m->steps_per_sample;
