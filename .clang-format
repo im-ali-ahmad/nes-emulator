@@ -37,6 +37,7 @@ AlignTrailingComments:
 
 BinPackParameters: false
 BinPackArguments: false
+AllowAllArgumentsOnNextLine: true
 AlignAfterOpenBracket: BlockIndent
 ContinuationIndentWidth: 2
 
@@ -72,5 +73,5 @@ BreakStringLiterals: true
 BraceWrapping:
   AfterControlStatement: Never
 
-BinPackLongBracedList: false
+BinPackLongBracedList: true
 IndentPPDirectives: None

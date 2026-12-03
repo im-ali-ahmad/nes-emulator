@@ -1,6 +1,7 @@
 #ifndef MMU_H
 #define MMU_H
 
+#include "apu.h"
 #include "cartridge/cartridge.h"
 #include "cpu/cpu.h"
 #include "ppu.h"
@@ -15,6 +16,7 @@ typedef struct GlobalMemory {
 
   NesCPU       *cpu;
   NesPPU       *ppu;
+  NesAPU       *apu;
   NesCartridge *cartridge;
 
   AudioCallback on_audio_ready;

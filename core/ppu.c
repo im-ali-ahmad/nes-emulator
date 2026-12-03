@@ -61,8 +61,7 @@ bool private_NesPPU_rendering(NesPPU *p) {
 }
 
 void private_NesPPU_update_nmi(NesPPU *p) {
-  p->nmi_output =
-    p->nmi_occurred && !p->nmi_delay && (p->control & 0x80);
+  p->nmi_output = p->nmi_occurred && !p->nmi_delay && (p->control & 0x80);
 }
 
 void private_NesPPU_increment_x(NesPPU *p) {

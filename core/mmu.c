@@ -5,7 +5,8 @@ static void read_cpu(GlobalMemory *m, u16 addr, u8 *val) {
     *val = m->cpu_ram[addr & 0x7FF];
   } else if (addr <= 0x3FFF) {
     NesPPU_read_register(m->ppu, (addr - 0x2000) & 7, val);
-  } else if (addr == 0x4015) { // APU STATUS
+  } else if (addr == 0x4015) {
+    *val = NesAPU_read_status(m->apu);
   } else if (addr == 0x4016 || addr == 0x4017) {
     *val = m->cpu->last_bus & 0xE0;
     u8 i = addr - 0x4016;
@@ -26,10 +27,12 @@ static void write_cpu(GlobalMemory *m, u16 addr, const u8 val) {
   } else if (addr <= 0x3FFF) {
     NesPPU_write_register(m->ppu, (addr - 0x2000) & 7, val);
   } else if (addr <= 0x4013) {
+    NesAPU_write_register(m->apu, addr - 0x4000, val);
   } else if (addr == 0x4014) {
     m->cpu->oamdma_pending = true;
     m->cpu->oamdma_addr    = val << 8;
-  } else if (addr == 0x4015) { // APU STATUS
+  } else if (addr == 0x4015) {
+    NesAPU_write_status(m->apu, val);
   } else if (addr == 0x4016) {
     for (u8 i = 0; i < 2; i++) {
       u8 strobe = val & 1;
@@ -38,7 +41,8 @@ static void write_cpu(GlobalMemory *m, u16 addr, const u8 val) {
       }
       m->controllers[i][2] = strobe;
     }
-  } else if (addr == 0x4017) { // APU FRAME COUNTER
+  } else if (addr == 0x4017) {
+    NesAPU_write_frame_counter(m->apu, val);
   } else if (addr >= 0x4020) {
     Cartridge_write_cpu(m->cartridge, addr, val);
   }
@@ -58,12 +62,12 @@ static inline void tick_ppu(GlobalMemory *m) {
 }
 
 static void clock(GlobalMemory *m) {
-  // TICK APU
+  NesAPU_tick(m->apu);
 
   m->audio_accum += 1.0;
   if (m->audio_accum >= m->steps_per_sample) {
     m->audio_accum -= m->steps_per_sample;
-    // HANLDE APU SAMPLE
+    m->on_audio_ready(m->emulator, NesAPU_generate_sample(m->apu));
   }
 
   tick_ppu(m);
@@ -147,6 +151,7 @@ GlobalMemory *GlobalMemory_new(
   if (mem) {
     mem->cpu       = NesCPU_new(mem, read_cpu, write_cpu, clock);
     mem->ppu       = NesPPU_new(mem, read_ppu, write_ppu);
+    mem->apu       = NesAPU_new(mem, mem->cartridge->region);
     mem->emulator  = emu;
     mem->cartridge = NULL;
 
@@ -154,7 +159,7 @@ GlobalMemory *GlobalMemory_new(
     mem->on_audio_ready = on_audio_ready;
     mem->on_frame_ready = on_frame_ready;
 
-    if (!(mem->cpu && mem->ppu)) {
+    if (!(mem->cpu && mem->ppu && mem->apu)) {
       goto fail;
     }
 
@@ -223,10 +228,15 @@ void GlobalMemory_dump(GlobalMemory *mem) {
       mem->ppu = NULL;
     }
 
-    mem->emulator = NULL;
+    if (mem->apu) {
+      free(mem->apu);
+      mem->apu = NULL;
+    }
+
+    mem->emulator       = NULL;
     mem->on_audio_ready = NULL;
     mem->on_frame_ready = NULL;
-    mem->audio_rate = 0;
+    mem->audio_rate     = 0;
     free(mem);
   }
 }

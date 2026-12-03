@@ -14,8 +14,8 @@ static SDL_Renderer *renderer;
 static SDL_Texture  *texture;
 static SDL_mutex    *frame_mutex;
 
-static u32  frame_data[61440];
-static bool running = true;
+static u32    frame_data[61440];
+static bool   running = true;
 static Uint64 emulation_frame_deadline;
 static Uint64 emulation_frame_duration;
 
@@ -25,7 +25,7 @@ static void on_audio(f64 sample) {
 
 static void pace_emulation(void) {
   Uint64 frequency = SDL_GetPerformanceFrequency();
-  Uint64 now = SDL_GetPerformanceCounter();
+  Uint64 now       = SDL_GetPerformanceCounter();
 
   if (!emulation_frame_duration) {
     emulation_frame_duration = frequency / 60;

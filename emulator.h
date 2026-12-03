@@ -29,6 +29,7 @@ typedef struct MainEmulator {
   OnAudioReady *on_audio_ready;
   OnFrameReady *on_frame_ready;
   const u32    *palette;
+  f64           FRAME_RATE;
 } NesEmulator;
 
 NesEmulator *NesEmulator_new(

@@ -22,9 +22,9 @@ void NesCPU_reset(NesCPU *cpu) {
   }
 
   GlobalMemory *memory = cpu->memory;
-  ReadMemory read      = cpu->read;
-  WriteMemory write    = cpu->write;
-  ClockMemory clock    = cpu->clock;
+  ReadMemory    read   = cpu->read;
+  WriteMemory   write  = cpu->write;
+  ClockMemory   clock  = cpu->clock;
 
   memset(cpu, 0, sizeof(NesCPU));
   cpu->memory = memory;
