@@ -122,39 +122,46 @@ static int emulate(void *data) {
 
 static void set_key(NesEmulator *emulator, SDL_Keycode key, bool state) {
   NesButton button;
+  bool      player_2 = false;
 
   switch (key) {
-    case SDLK_z:
-    case SDLK_j:
+    case SDLK_q:
+    case SDLK_a:
       button = BTN_A;
       break;
 
-    case SDLK_x:
-    case SDLK_k:
+    case SDLK_w:
+    case SDLK_s:
       button = BTN_B;
       break;
 
-    case SDLK_BACKSPACE:
+    case SDLK_i:
+    case SDLK_j:
       button = BTN_SELECT;
       break;
 
-    case SDLK_RETURN:
+    case SDLK_o:
+    case SDLK_k:
       button = BTN_START;
       break;
 
     case SDLK_UP:
+    case SDLK_f:
       button = BTN_UP;
       break;
 
     case SDLK_DOWN:
+    case SDLK_v:
       button = BTN_DOWN;
       break;
 
     case SDLK_LEFT:
+    case SDLK_c:
       button = BTN_LEFT;
       break;
 
     case SDLK_RIGHT:
+    case SDLK_b:
       button = BTN_RIGHT;
       break;
 
@@ -162,7 +169,19 @@ static void set_key(NesEmulator *emulator, SDL_Keycode key, bool state) {
       return;
   }
 
-  NesEmulator_set_button_state(emulator, false, button, state);
+  switch (key) {
+    case SDLK_a:
+    case SDLK_s:
+    case SDLK_j:
+    case SDLK_k:
+    case SDLK_f:
+    case SDLK_v:
+    case SDLK_c:
+    case SDLK_b:
+      player_2 = true;
+  }
+
+  NesEmulator_set_button_state(emulator, player_2, button, state);
 }
 
 static bool initialize_audio(void) {

@@ -1,4 +1,5 @@
 #include "mappers/nrom.cpp"
+#include "mappers/unrom.cpp"
 
 static class Mapper *cast(struct Mapper *mapper) {
   return reinterpret_cast<class Mapper *>(mapper);
@@ -8,6 +9,9 @@ struct Mapper *Mapper_new(NesCartridge *cartridge, const char **error) {
   switch (cartridge->mapper_id) {
     case 0x000:
       return (struct Mapper *)(new NROM(cartridge));
+
+    case 0x002:
+      return (struct Mapper *)(new UNROM(cartridge, cartridge->submapper_id));
 
     default:
       if (error) {
