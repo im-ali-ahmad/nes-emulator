@@ -25,11 +25,11 @@ static bool rendering_line(const NesPPU *p) {
 }
 
 static bool sprite_in_range(const NesPPU *p, u8 y) {
-  u16 target = sprite_target_scanline(p);
-  u8  row    = (u8)(target - (u16)y - 1);
-  u8  height = (p->control & 0x20) ? 16 : 8;
+  i32 target = sprite_target_scanline(p);
+  i32 row    = target - ((i32)y + 1);
+  i32 height = (p->control & 0x20) ? 16 : 8;
 
-  return row < height;
+  return row >= 0 && row < height;
 }
 
 static u8 reverse_bits(u8 value) {
@@ -112,13 +112,13 @@ static u16 sprite_pattern_address(const NesPPU *p, u8 slot, bool high_plane) {
   u8 tile       = p->secondary_oam[slot * 4 + 1];
   u8 attributes = p->secondary_oam[slot * 4 + 2];
 
-  u8 row = (u8)(sprite_target_scanline(p) - (u16)y - 1);
-
-  u16 address;
+  i32 row = (i32)sprite_target_scanline(p) - ((i32)y + 1);
 
   if (attributes & 0x80) {
-    row = (u8)(((p->control & 0x20) ? 15 : 7) - row);
+    row = ((p->control & 0x20) ? 15 : 7) - row;
   }
+
+  u16 address;
 
   if (p->control & 0x20) {
     address = (u16)(((tile & 1) << 12) | ((tile & 0xFE) << 4));
