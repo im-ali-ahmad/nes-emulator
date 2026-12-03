@@ -1,11 +1,8 @@
+
 #include "apu.h"
 
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
-
-#define APU_PI 3.14159265358979323846
-#define APU_DEFAULT_SAMPLE_RATE 48000
 
 static const u8 LENGTH_TABLE[32] = {
   10, 254, 20, 2,  40, 4,  80, 6,  160, 8,  60, 10, 14, 12, 26, 14,
@@ -13,22 +10,7 @@ static const u8 LENGTH_TABLE[32] = {
 };
 
 static const u16 NOISE_PERIOD_NTSC[16] = {
-  4,
-  8,
-  16,
-  32,
-  64,
-  96,
-  128,
-  160,
-  202,
-  254,
-  380,
-  508,
-  762,
-  1016,
-  2034,
-  4068,
+  4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068
 };
 
 static const u16 NOISE_PERIOD_PAL[16] = {
@@ -36,7 +18,7 @@ static const u16 NOISE_PERIOD_PAL[16] = {
 };
 
 static const u16 DMC_PERIOD_NTSC[16] = {
-  428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54
+  428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 85, 72, 54
 };
 
 static const u16 DMC_PERIOD_PAL[16] = {
@@ -44,30 +26,10 @@ static const u16 DMC_PERIOD_PAL[16] = {
 };
 
 static const u8 DUTY_TABLE[4][8] = {
-  {
-   0, 1,
-   0, 0,
-   0, 0,
-   0, 0,
-   },
-  {
-   0, 1,
-   1, 0,
-   0, 0,
-   0, 0,
-   },
-  {
-   0, 1,
-   1, 1,
-   1, 0,
-   0, 0,
-   },
-  {
-   1, 0,
-   0, 1,
-   1, 1,
-   1, 1,
-   }
+  {0, 1, 0, 0, 0, 0, 0, 0},
+  {0, 1, 1, 0, 0, 0, 0, 0},
+  {0, 1, 1, 1, 1, 0, 0, 0},
+  {1, 0, 0, 1, 1, 1, 1, 1}
 };
 
 static const u8 TRIANGLE_TABLE[32] = {
@@ -83,14 +45,13 @@ static void clock_quarter_frame(NesAPU *apu);
 static void clock_half_frame(NesAPU *apu);
 static void clock_frame_counter(NesAPU *apu);
 
-static void clock_pulse_timer(NesAPU *apu, private_NesAPU_Pulse *pulse);
+static void clock_pulse_timer(private_NesAPU_Pulse *pulse);
 static void clock_triangle_timer(NesAPU *apu);
 static void clock_noise_timer(NesAPU *apu);
 static void clock_dmc_timer(NesAPU *apu);
 
 static void clock_envelope(private_NesAPU_Envelope *envelope);
-static void
-clock_sweep(NesAPU *apu, private_NesAPU_Pulse *pulse, bool channel1);
+static void clock_sweep(private_NesAPU_Pulse *pulse, bool channel1);
 static void clock_length_counter(private_NesAPU_LengthCounter *counter);
 static void clock_linear_counter(private_NesAPU_Triangle *triangle);
 
@@ -109,19 +70,16 @@ static u16
 pulse_target_period(const private_NesAPU_Pulse *pulse, bool channel1);
 
 static bool pulse_muted(const private_NesAPU_Pulse *pulse, bool channel1);
+static void set_envelope(private_NesAPU_Envelope *envelope, u8 val);
 
-static void update_envelope(private_NesAPU_Envelope *envelope, u8 val) {
-  envelope->loop            = (val & 0x20) != 0;
-  envelope->constant_volume = (val & 0x10) != 0;
-  envelope->volume          = val & 0x0F;
+static u16 clamp_u16(u32 value) {
+  return value > 0xFFFF ? 0xFFFF : (u16)value;
 }
 
 static void update_region_timing(NesAPU *apu) {
   switch (apu->region) {
     case PAL:
       apu->timing.cpu_frequency = 1662607;
-      apu->pulse1.timer_period  = apu->pulse1.timer_period;
-      apu->pulse2.timer_period  = apu->pulse2.timer_period;
       break;
 
     case DENDY:
@@ -135,10 +93,8 @@ static void update_region_timing(NesAPU *apu) {
   }
 
   if (apu->timing.sample_rate == 0) {
-    apu->timing.sample_rate = APU_DEFAULT_SAMPLE_RATE;
+    apu->timing.sample_rate = 48000;
   }
-
-  apu->timing.sample_phase = 0.0;
 }
 
 NesAPU *NesAPU_new(GlobalMemory *memory) {
@@ -154,12 +110,12 @@ NesAPU *NesAPU_new(GlobalMemory *memory) {
 
   apu->memory                  = memory;
   apu->region                  = NTSC;
-  apu->timing.sample_rate      = APU_DEFAULT_SAMPLE_RATE;
+  apu->timing.sample_rate      = 48000;
+  apu->frame_counter.mode      = NES_APU_FRAME_4_STEP;
+  apu->noise.shift_register    = 1;
   apu->dmc.sample_buffer_empty = true;
   apu->dmc.silence             = true;
   apu->dmc.bits_remaining      = 8;
-  apu->noise.shift_register    = 1;
-  apu->frame_counter.mode      = NES_APU_FRAME_4_STEP;
   apu->apu_enabled             = true;
 
   NesAPU_change_region(apu, NTSC);
@@ -178,24 +134,18 @@ void NesAPU_change_region(NesAPU *apu, NesRegion region) {
   }
 
   apu->region = region;
-
   update_region_timing(apu);
 
-  switch (region) {
-    case PAL:
-      apu->noise.timer_period = NOISE_PERIOD_PAL[0];
-      apu->dmc.timer_period   = DMC_PERIOD_PAL[0];
-      break;
-
-    case DENDY:
-    case NTSC:
-    default:
-      apu->noise.timer_period = NOISE_PERIOD_NTSC[0];
-      apu->dmc.timer_period   = DMC_PERIOD_NTSC[0];
-      break;
+  if (region == PAL) {
+    apu->noise.timer_period = NOISE_PERIOD_PAL[0];
+    apu->dmc.timer_period   = DMC_PERIOD_PAL[0];
+  } else {
+    apu->noise.timer_period = NOISE_PERIOD_NTSC[0];
+    apu->dmc.timer_period   = DMC_PERIOD_NTSC[0];
   }
 
   apu->frame_counter.cycle = 0;
+  apu->timing.sample_phase = 0.0;
 }
 
 void NesAPU_reset(NesAPU *apu) {
@@ -216,10 +166,10 @@ void NesAPU_reset(NesAPU *apu) {
   memset(&apu->timing, 0, sizeof(apu->timing));
   memset(&apu->mixer, 0, sizeof(apu->mixer));
 
-  apu->memory             = memory;
-  apu->region             = region;
-  apu->timing.sample_rate = sample_rate ? sample_rate : APU_DEFAULT_SAMPLE_RATE;
-  apu->frame_counter.mode = NES_APU_FRAME_4_STEP;
+  apu->memory                  = memory;
+  apu->region                  = region;
+  apu->timing.sample_rate      = sample_rate ? sample_rate : 48000;
+  apu->frame_counter.mode      = NES_APU_FRAME_4_STEP;
   apu->noise.shift_register    = 1;
   apu->dmc.sample_buffer_empty = true;
   apu->dmc.silence             = true;
@@ -239,8 +189,8 @@ void NesAPU_tick(NesAPU *apu) {
   clock_frame_counter(apu);
 
   if (apu->even_cycle) {
-    clock_pulse_timer(apu, &apu->pulse1);
-    clock_pulse_timer(apu, &apu->pulse2);
+    clock_pulse_timer(&apu->pulse1);
+    clock_pulse_timer(&apu->pulse2);
     clock_noise_timer(apu);
   }
 
@@ -260,15 +210,15 @@ u8 NesAPU_read_status(NesAPU *apu) {
 
   u8 result = 0;
 
-  if (apu->pulse1.length.value > 0)
+  if (apu->pulse1.length.value)
     result |= 0x01;
-  if (apu->pulse2.length.value > 0)
+  if (apu->pulse2.length.value)
     result |= 0x02;
-  if (apu->triangle.length.value > 0)
+  if (apu->triangle.length.value)
     result |= 0x04;
-  if (apu->noise.length.value > 0)
+  if (apu->noise.length.value)
     result |= 0x08;
-  if (apu->dmc.bytes_remaining > 0)
+  if (apu->dmc.bytes_remaining)
     result |= 0x10;
   if (apu->frame_counter.irq_pending)
     result |= 0x40;
@@ -299,33 +249,31 @@ void NesAPU_write_register(NesAPU *apu, u8 reg, u8 val) {
 }
 
 f64 NesAPU_generate_sample(NesAPU *apu) {
-  if (!apu || !apu->timing.sample_rate || !apu->timing.cpu_frequency) {
+  if (!apu) {
     return 0.0;
   }
 
+  apu->timing.sample_cycles++;
   update_mixer(apu);
 
-  f64 input = apu->mixer.output;
+  f64 sample = PULSE_OUT[apu->mixer.p1 + apu->mixer.p2] +
+               TND_OUT[apu->mixer.t * 3 + apu->mixer.n * 2 + apu->mixer.d];
 
-  f64 hp1 =
-    input - apu->mixer.high_pass_input + 0.995 * apu->mixer.high_pass_output;
+  if (sample > 1.0) {
+    sample = 1.0;
+  }
 
-  apu->mixer.high_pass_input  = input;
-  apu->mixer.high_pass_output = hp1;
+  if (sample < 0.0) {
+    sample = 0.0;
+  }
 
-  f64 hp2 =
-    hp1 - apu->mixer.dc_filter_input + 0.9995 * apu->mixer.dc_filter_output;
+  return sample;
+}
 
-  apu->mixer.dc_filter_input  = hp1;
-  apu->mixer.dc_filter_output = hp2;
-
-  f64 alpha = 1.0 - exp(-2.0 * APU_PI * 14000.0 / (f64)apu->timing.sample_rate);
-
-  apu->mixer.low_pass_output += alpha * (hp2 - apu->mixer.low_pass_output);
-
-  f64 output = apu->mixer.low_pass_output;
-
-  return output;
+static void set_envelope(private_NesAPU_Envelope *envelope, u8 val) {
+  envelope->loop            = (val & 0x20) != 0;
+  envelope->constant_volume = (val & 0x10) != 0;
+  envelope->volume          = val & 0x0F;
 }
 
 static void write_status(NesAPU *apu, u8 val) {
@@ -335,14 +283,21 @@ static void write_status(NesAPU *apu, u8 val) {
   apu->noise.enabled    = (val & 0x08) != 0;
   apu->dmc.enabled      = (val & 0x10) != 0;
 
-  if (!apu->pulse1.enabled)
+  if (!apu->pulse1.enabled) {
     apu->pulse1.length.value = 0;
-  if (!apu->pulse2.enabled)
+  }
+
+  if (!apu->pulse2.enabled) {
     apu->pulse2.length.value = 0;
-  if (!apu->triangle.enabled)
+  }
+
+  if (!apu->triangle.enabled) {
     apu->triangle.length.value = 0;
-  if (!apu->noise.enabled)
+  }
+
+  if (!apu->noise.enabled) {
     apu->noise.length.value = 0;
+  }
 
   if (!apu->dmc.enabled) {
     apu->dmc.bytes_remaining = 0;
@@ -374,7 +329,7 @@ static void write_frame_counter(NesAPU *apu, u8 val) {
 static void write_register(NesAPU *apu, u8 reg, u8 val) {
   switch (reg) {
     case 0x00:
-      update_envelope(&apu->pulse1.envelope, val);
+      set_envelope(&apu->pulse1.envelope, val);
       apu->pulse1.duty        = val >> 6;
       apu->pulse1.length.halt = (val & 0x20) != 0;
       break;
@@ -404,7 +359,7 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
       break;
 
     case 0x04:
-      update_envelope(&apu->pulse2.envelope, val);
+      set_envelope(&apu->pulse2.envelope, val);
       apu->pulse2.duty        = val >> 6;
       apu->pulse2.length.halt = (val & 0x20) != 0;
       break;
@@ -455,18 +410,15 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
       break;
 
     case 0x0C:
-      update_envelope(&apu->noise.envelope, val);
+      set_envelope(&apu->noise.envelope, val);
       apu->noise.length.halt = (val & 0x20) != 0;
       break;
 
     case 0x0E:
-      apu->noise.mode = (val & 0x80) != 0;
-
-      if (apu->region == PAL) {
-        apu->noise.timer_period = NOISE_PERIOD_PAL[val & 0x0F];
-      } else {
-        apu->noise.timer_period = NOISE_PERIOD_NTSC[val & 0x0F];
-      }
+      apu->noise.mode         = (val & 0x80) != 0;
+      apu->noise.timer_period = apu->region == PAL
+                                  ? NOISE_PERIOD_PAL[val & 0x0F]
+                                  : NOISE_PERIOD_NTSC[val & 0x0F];
       break;
 
     case 0x0F:
@@ -481,15 +433,12 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
       apu->dmc.irq_enabled = (val & 0x80) != 0;
       apu->dmc.loop        = (val & 0x40) != 0;
 
-      if (apu->dmc.irq_enabled) {
+      if (!apu->dmc.irq_enabled) {
         apu->dmc.irq_pending = false;
       }
 
-      if (apu->region == PAL) {
-        apu->dmc.timer_period = DMC_PERIOD_PAL[val & 0x0F];
-      } else {
-        apu->dmc.timer_period = DMC_PERIOD_NTSC[val & 0x0F];
-      }
+      apu->dmc.timer_period = apu->region == PAL ? DMC_PERIOD_PAL[val & 0x0F]
+                                                 : DMC_PERIOD_NTSC[val & 0x0F];
       break;
 
     case 0x11:
@@ -532,25 +481,11 @@ static void clock_frame_counter(NesAPU *apu) {
 
   fc->cycle++;
 
-  u32 q1;
-  u32 q2;
-  u32 q3;
-  u32 q4;
-  u32 q5;
-
-  if (apu->region == PAL) {
-    q1 = 4156;
-    q2 = 8313;
-    q3 = 12469;
-    q4 = 16626;
-    q5 = 20782;
-  } else {
-    q1 = 3729;
-    q2 = 7457;
-    q3 = 11186;
-    q4 = 14915;
-    q5 = 18641;
-  }
+  u32 q1 = apu->region == PAL ? 4156 : 3729;
+  u32 q2 = apu->region == PAL ? 8313 : 7457;
+  u32 q3 = apu->region == PAL ? 12469 : 11186;
+  u32 q4 = apu->region == PAL ? 16626 : 14915;
+  u32 q5 = apu->region == PAL ? 20782 : 18641;
 
   if (fc->mode == NES_APU_FRAME_4_STEP) {
     if (fc->cycle == q1 || fc->cycle == q3) {
@@ -574,8 +509,9 @@ static void clock_frame_counter(NesAPU *apu) {
     } else if (fc->cycle == q2 || fc->cycle == q5) {
       clock_quarter_frame(apu);
       clock_half_frame(apu);
-    } else if (fc->cycle >= q5 + 1) {
-      fc->cycle = 0;
+      if (fc->cycle == q5) {
+        fc->cycle = 0;
+      }
     }
   }
 }
@@ -593,8 +529,8 @@ static void clock_half_frame(NesAPU *apu) {
   clock_length_counter(&apu->triangle.length);
   clock_length_counter(&apu->noise.length);
 
-  clock_sweep(apu, &apu->pulse1, true);
-  clock_sweep(apu, &apu->pulse2, false);
+  clock_sweep(&apu->pulse1, true);
+  clock_sweep(&apu->pulse2, false);
 }
 
 static void clock_envelope(private_NesAPU_Envelope *envelope) {
@@ -635,28 +571,29 @@ static void clock_linear_counter(private_NesAPU_Triangle *triangle) {
 
 static u16
 pulse_target_period(const private_NesAPU_Pulse *pulse, bool channel1) {
-  if (pulse->sweep.shift == 0) {
-    return pulse->timer_period;
-  }
-
   u16 change = pulse->timer_period >> pulse->sweep.shift;
 
   if (pulse->sweep.negate) {
     return pulse->timer_period - change - (channel1 ? 1 : 0);
   }
 
-  return pulse->timer_period + change;
+  return clamp_u16((u32)pulse->timer_period + change);
 }
 
 static bool pulse_muted(const private_NesAPU_Pulse *pulse, bool channel1) {
-  u16 target = pulse_target_period(pulse, channel1);
+  u32 change = pulse->timer_period >> pulse->sweep.shift;
+  u32 target;
 
-  return pulse->timer_period < 8 || target > 0x7FF ||
-         (pulse->sweep.negate && target > pulse->timer_period);
+  if (pulse->sweep.negate) {
+    target = pulse->timer_period - change - (channel1 ? 1 : 0);
+  } else {
+    target = pulse->timer_period + change;
+  }
+
+  return pulse->timer_period < 8 || target > 0x7FF;
 }
 
-static void
-clock_sweep(NesAPU *apu, private_NesAPU_Pulse *pulse, bool channel1) {
+static void clock_sweep(private_NesAPU_Pulse *pulse, bool channel1) {
   private_NesAPU_Sweep *sweep = &pulse->sweep;
 
   if (
@@ -674,9 +611,7 @@ clock_sweep(NesAPU *apu, private_NesAPU_Pulse *pulse, bool channel1) {
   }
 }
 
-static void clock_pulse_timer(NesAPU *apu, private_NesAPU_Pulse *pulse) {
-  (void)apu;
-
+static void clock_pulse_timer(private_NesAPU_Pulse *pulse) {
   if (pulse->timer_counter == 0) {
     pulse->timer_counter = pulse->timer_period;
     pulse->sequence      = (pulse->sequence + 1) & 7;
@@ -826,13 +761,6 @@ static u8 pulse_output(const private_NesAPU_Pulse *pulse, bool channel1) {
 }
 
 static u8 triangle_output(const private_NesAPU_Triangle *triangle) {
-  if (
-    !triangle->enabled || triangle->length.value == 0 ||
-    triangle->linear_counter == 0
-  ) {
-    return TRIANGLE_TABLE[triangle->sequence & 31];
-  }
-
   return TRIANGLE_TABLE[triangle->sequence & 31];
 }
 
@@ -848,21 +776,9 @@ static u8 noise_output(const private_NesAPU_Noise *noise) {
 }
 
 static void update_mixer(NesAPU *apu) {
-  u8 p1  = pulse_output(&apu->pulse1, true);
-  u8 p2  = pulse_output(&apu->pulse2, false);
-  u8 tri = triangle_output(&apu->triangle);
-  u8 noi = noise_output(&apu->noise);
-  u8 dmc = apu->dmc.output_level;
-
-  u32 pulse_sum = p1 + p2;
-  u32 tnd_index = 3 * tri + 2 * noi + dmc;
-
-  f64 pulse = pulse_sum ? 95.88 / (8128.0 / (f64)pulse_sum + 100.0) : 0.0;
-
-  f64 tnd =
-    tnd_index ? 159.79 / (1.0 / ((f64)tnd_index / 8227.0) + 100.0) : 0.0;
-
-  apu->mixer.pulse_output = pulse;
-  apu->mixer.tnd_output   = tnd;
-  apu->mixer.output       = pulse + tnd;
+  apu->mixer.p1 = pulse_output(&apu->pulse1, true);
+  apu->mixer.p2 = pulse_output(&apu->pulse2, false);
+  apu->mixer.t  = triangle_output(&apu->triangle);
+  apu->mixer.n  = noise_output(&apu->noise);
+  apu->mixer.d  = apu->dmc.output_level;
 }

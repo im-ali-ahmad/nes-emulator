@@ -156,14 +156,12 @@ typedef struct private_NesAPU_Timing {
 typedef struct private_NesAPU_Mixer {
   f64 pulse_table[31];
   f64 tnd_table[203];
-  f64 pulse_output;
-  f64 tnd_output;
-  f64 output;
-  f64 dc_filter_input;
-  f64 dc_filter_output;
-  f64 high_pass_input;
-  f64 high_pass_output;
-  f64 low_pass_output;
+
+  u8 p1;
+  u8 p2;
+  u8 t;
+  u8 n;
+  u8 d;
 } private_NesAPU_Mixer;
 
 typedef struct NesAPU {
