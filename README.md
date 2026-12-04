@@ -1,7 +1,17 @@
-# Nes-Emulator
+# NES Emulator
 
-A simple hobby project to emulate NES.
+A C/C++ NES emulator with SDL2.
 
-[See what files to compile.](compilable-files.txt)
+## Project Layout
 
-[See test result.](test-results.txt)
+- [core/](core) - CPU, PPU, APU, memory, cartridge, and mapper implementations
+- [assets/](assets) - ROM and test data
+- [test/](test) - cartridge loader test
+- [include/](include) - public headers
+- [nes-test-roms/](nes-test-roms) - NES test ROM submodule
+- [test-results.txt](test-results.txt) - recorded test results
+- [compilable-files.txt](compilable-files.txt) - All files needed to be compiled
+
+## License
+
+[MIT](LICENSE)
