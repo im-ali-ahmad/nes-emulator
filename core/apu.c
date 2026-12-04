@@ -37,33 +37,33 @@ static const u8 TRIANGLE_TABLE[32] = {
 };
 
 static const private_NesAPU_FrameEvent FRAME_4_NTSC[] = {
-  {3729,  NES_APU_FRAME_QUARTER                                         },
-  {7457,  NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF                    },
-  {11186, NES_APU_FRAME_QUARTER                                         },
-  {14915, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF | NES_APU_FRAME_IRQ}
+  {7457,  NES_APU_FRAME_QUARTER                                         },
+  {14913, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF                    },
+  {22371, NES_APU_FRAME_QUARTER                                         },
+  {29829, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF | NES_APU_FRAME_IRQ}
 };
 
 static const private_NesAPU_FrameEvent FRAME_5_NTSC[] = {
-  {3729,  NES_APU_FRAME_QUARTER                     },
-  {7457,  NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF},
-  {11186, NES_APU_FRAME_QUARTER                     },
-  {14915, 0                                         },
-  {18641, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF}
+  {7457,  NES_APU_FRAME_QUARTER                     },
+  {14913, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF},
+  {22371, NES_APU_FRAME_QUARTER                     },
+  {29829, 0                                         },
+  {37281, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF}
 };
 
 static const private_NesAPU_FrameEvent FRAME_4_PAL[] = {
-  {4156,  NES_APU_FRAME_QUARTER                                         },
-  {8313,  NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF                    },
-  {12469, NES_APU_FRAME_QUARTER                                         },
-  {16626, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF | NES_APU_FRAME_IRQ}
+  {8313,  NES_APU_FRAME_QUARTER                                         },
+  {16627, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF                    },
+  {24939, NES_APU_FRAME_QUARTER                                         },
+  {33253, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF | NES_APU_FRAME_IRQ}
 };
 
 static const private_NesAPU_FrameEvent FRAME_5_PAL[] = {
-  {4156,  NES_APU_FRAME_QUARTER                     },
-  {8313,  NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF},
-  {12469, NES_APU_FRAME_QUARTER                     },
-  {16626, 0                                         },
-  {20782, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF}
+  {8313,  NES_APU_FRAME_QUARTER                     },
+  {16627, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF},
+  {24939, NES_APU_FRAME_QUARTER                     },
+  {33253, 0                                         },
+  {41565, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF}
 };
 
 static void write_status(NesAPU *apu, u8 val);
@@ -128,8 +128,17 @@ static void configure_region(NesAPU *apu, NesRegion region) {
 
   apu->region = region;
 
-  apu->timing.cpu_clock_hz =
-    pal ? 1662607 : (region == DENDY ? 1773448 : 1789773);
+  switch (region) {
+    case PAL:
+      apu->timing.cpu_clock_hz = 1662607;
+      break;
+    case DENDY:
+      apu->timing.cpu_clock_hz = 1773448;
+      break;
+    default:
+      apu->timing.cpu_clock_hz = 1789773;
+      break;
+  }
 
   if (pal) {
     apu->timing.frame_4_step       = FRAME_4_PAL;
@@ -142,6 +151,17 @@ static void configure_region(NesAPU *apu, NesRegion region) {
     apu->timing.frame_4_step_count = 4;
     apu->timing.frame_5_step_count = 5;
   }
+
+  memcpy(
+    apu->timing.noise_periods,
+    noise_period_table(region),
+    sizeof(apu->timing.noise_periods)
+  );
+  memcpy(
+    apu->timing.dmc_periods,
+    dmc_period_table(region),
+    sizeof(apu->timing.dmc_periods)
+  );
 }
 
 NesAPU *NesAPU_new(GlobalMemory *memory) {
@@ -168,16 +188,16 @@ void NesAPU_change_region(NesAPU *apu, NesRegion region) {
     return;
   }
 
-  const u16 *old_noise = noise_period_table(apu->region);
-  const u16 *old_dmc   = dmc_period_table(apu->region);
+  const u16 *old_noise = apu->timing.noise_periods;
+  const u16 *old_dmc   = apu->timing.dmc_periods;
 
   u8 noise_index = find_period_index(apu->noise.timer_period, old_noise);
   u8 dmc_index   = find_period_index(apu->dmc.timer_period, old_dmc);
 
   configure_region(apu, region);
 
-  apu->noise.timer_period = noise_period_table(region)[noise_index];
-  apu->dmc.timer_period   = dmc_period_table(region)[dmc_index];
+  apu->noise.timer_period = apu->timing.noise_periods[noise_index];
+  apu->dmc.timer_period   = apu->timing.dmc_periods[dmc_index];
 
   apu->frame_counter.cycle = 0;
 }
@@ -214,8 +234,8 @@ void NesAPU_reset(NesAPU *apu) {
 
   configure_region(apu, region);
 
-  apu->noise.timer_period = noise_period_table(region)[0];
-  apu->dmc.timer_period   = dmc_period_table(region)[0];
+  apu->noise.timer_period = apu->timing.noise_periods[0];
+  apu->dmc.timer_period   = apu->timing.dmc_periods[0];
 }
 
 void NesAPU_tick(NesAPU *apu) {
@@ -465,7 +485,7 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
 
     case 0x0E:
       apu->noise.mode         = (val & 0x80) != 0;
-      apu->noise.timer_period = noise_period_table(apu->region)[val & 0x0F];
+      apu->noise.timer_period = apu->timing.noise_periods[val & 0x0F];
       break;
 
     case 0x0F:
@@ -484,7 +504,7 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
         apu->dmc.irq_pending = false;
       }
 
-      apu->dmc.timer_period = dmc_period_table(apu->region)[val & 0x0F];
+      apu->dmc.timer_period = apu->timing.dmc_periods[val & 0x0F];
       break;
 
     case 0x11:
@@ -692,7 +712,7 @@ static void clock_noise_timer(NesAPU *apu) {
   private_NesAPU_Noise *noise = &apu->noise;
 
   if (noise->timer_counter == 0) {
-    noise->timer_counter = noise->timer_period;
+    noise->timer_counter = noise->timer_period - 1;
 
     u16 tap = noise->mode ? 6 : 1;
     u16 feedback =
@@ -793,7 +813,7 @@ static void clock_dmc_timer(NesAPU *apu) {
   private_NesAPU_DMC *dmc = &apu->dmc;
 
   if (dmc->timer_counter == 0) {
-    dmc->timer_counter = dmc->timer_period;
+    dmc->timer_counter = dmc->timer_period - 1;
     clock_dmc_output(apu);
   } else {
     dmc->timer_counter--;

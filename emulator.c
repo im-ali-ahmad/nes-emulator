@@ -109,21 +109,36 @@ void NesEmulator_set_button_state(
   NesEmulator *emu, bool player_2, NesButton button, bool state
 ) {
   if (validate_emulator_full(emu)) {
-    if (
-      button == BTN_LEFT &&
-      NesEmulator_get_button_state(emu, player_2, BTN_RIGHT)
-    ) {
-      NesEmulator_set_button_state(emu, player_2, BTN_RIGHT, false);
-    } else if (
-      button == BTN_RIGHT &&
-      NesEmulator_get_button_state(emu, player_2, BTN_LEFT)
-    ) {
-      NesEmulator_set_button_state(emu, player_2, BTN_LEFT, false);
+    if (state) {
+      if (button == BTN_LEFT)
+        NesEmulator_set_button_state(emu, player_2, BTN_RIGHT, false);
+
+      if (button == BTN_RIGHT)
+        NesEmulator_set_button_state(emu, player_2, BTN_LEFT, false);
+
+      if (button == BTN_UP)
+        NesEmulator_set_button_state(emu, player_2, BTN_DOWN, false);
+
+      if (button == BTN_DOWN)
+        NesEmulator_set_button_state(emu, player_2, BTN_UP, false);
     }
 
     u8 old = emu->memory->controllers[player_2 ? 1 : 0][0];
     emu->memory->controllers[player_2 ? 1 : 0][0] =
       state ? old | button : old & ~button;
+
+    printf("P1: ");
+    for (u8 i = 0; i < 8; i++) {
+      printf("%d", (emu->memory->controllers[0][0] >> (7 - i)) & 1 ? 1 : 0);
+    }
+
+    printf("  ::  P2: ");
+    for (u8 i = 0; i < 8; i++) {
+      printf("%d", (emu->memory->controllers[1][0] >> (7 - i)) & 1 ? 1 : 0);
+    }
+
+    printf("\r");
+    fflush(stdout);
   }
 }
 

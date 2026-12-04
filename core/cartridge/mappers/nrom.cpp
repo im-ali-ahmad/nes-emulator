@@ -55,6 +55,7 @@ public:
   bool irqLine() override { return false; }
   void notifyScanline() override {}
   void latch(u8 val) override {}
+  void cpu_step() override {}
 };
 
 #endif

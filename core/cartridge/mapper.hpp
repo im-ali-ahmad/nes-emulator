@@ -22,6 +22,7 @@ bool Mapper_irqLine(struct Mapper *mapper);
 void Mapper_notifyScanline(struct Mapper *mapper);
 void Mapper_latch(struct Mapper *mapper, u8 val);
 
+void Mapper_cpu_step(struct Mapper *mapper);
 void Mapper_dump(struct Mapper *mapper);
 
 #ifdef __cplusplus

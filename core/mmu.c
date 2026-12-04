@@ -6,7 +6,7 @@ static void read_cpu(GlobalMemory *m, u16 addr, u8 *val) {
   } else if (addr <= 0x3FFF) {
     NesPPU_read_register(m->ppu, (addr - 0x2000) & 7, val);
   } else if (addr == 0x4015) {
-    *val = NesAPU_read_status(m->apu);
+    *val = (NesAPU_read_status(m->apu) & ~0x20) | (m->cpu->last_bus & 0x20);
   } else if (addr == 0x4016 || addr == 0x4017) {
     *val = m->cpu->last_bus & 0xE0;
     u8 i = addr - 0x4016;
@@ -62,6 +62,7 @@ static inline void tick_ppu(GlobalMemory *m) {
 }
 
 static void clock(GlobalMemory *m) {
+  Cartridge_cpu_step(m->cartridge);
   NesAPU_tick(m->apu);
 
   m->cpu->dmcdma_pending = m->apu->dmc.dma_pending;

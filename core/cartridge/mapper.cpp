@@ -1,3 +1,4 @@
+#include "mappers/mmc1.cpp"
 #include "mappers/nrom.cpp"
 #include "mappers/unrom.cpp"
 
@@ -9,6 +10,9 @@ struct Mapper *Mapper_new(NesCartridge *cartridge, const char **error) {
   switch (cartridge->mapper_id) {
     case 0x000:
       return (struct Mapper *)(new NROM(cartridge));
+
+    case 0x001:
+      return (struct Mapper *)(new MMC1(cartridge));
 
     case 0x002:
       return (struct Mapper *)(new UNROM(cartridge, cartridge->submapper_id));
@@ -47,6 +51,10 @@ void Mapper_notifyScanline(struct Mapper *mapper) {
 
 void Mapper_latch(struct Mapper *mapper, u8 val) {
   cast(mapper)->latch(val);
+}
+
+void Mapper_cpu_step(struct Mapper *mapper) {
+  cast(mapper)->cpu_step();
 }
 
 void Mapper_dump(struct Mapper *mapper) {

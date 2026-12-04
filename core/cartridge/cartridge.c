@@ -365,3 +365,7 @@ void Cartridge_notifyScanline(NesCartridge *c) {
 void Cartridge_latch(NesCartridge *c, u8 val) {
   Mapper_latch(c->mapper, val);
 }
+
+void Cartridge_cpu_step(NesCartridge *c) {
+  Mapper_cpu_step(c->mapper);
+}

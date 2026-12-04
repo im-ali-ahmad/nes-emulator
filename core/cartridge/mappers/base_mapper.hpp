@@ -63,6 +63,8 @@ public:
   virtual bool irqLine()        = 0;
   virtual void notifyScanline() = 0;
   virtual void latch(u8 val)    = 0;
+
+  virtual void cpu_step() = 0;
 };
 
 #endif

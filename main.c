@@ -66,8 +66,6 @@ static bool renderer_vsync;
 static Controller controllers[MAX_CONTROLLERS];
 static unsigned   controller_count;
 
-static bool keyboard_state[SDL_NUM_SCANCODES];
-
 static const NesButton nes_buttons[INPUT_COUNT] = {
   BTN_A, BTN_B, BTN_SELECT, BTN_START, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT
 };
@@ -93,19 +91,16 @@ static const KeyboardMapping keyboard_mapping[] = {
 };
 
 static void on_audio(f64 sample) {
-  if (!isfinite(sample)) {
+  if (!isfinite(sample))
     return;
-  }
 
   unsigned write = atomic_load_explicit(&audio_write, memory_order_relaxed);
   unsigned read  = atomic_load_explicit(&audio_read, memory_order_acquire);
 
-  if (write - read >= AUDIO_BUFFER_SIZE) {
+  if (write - read >= AUDIO_BUFFER_SIZE)
     return;
-  }
 
   audio_buffer[write & AUDIO_BUFFER_MASK] = (float)sample;
-
   atomic_store_explicit(&audio_write, write + 1, memory_order_release);
 }
 
@@ -113,7 +108,6 @@ static void audio_callback(void *userdata, Uint8 *stream, int length) {
   (void)userdata;
 
   unsigned count = (unsigned)length / sizeof(float);
-
   memset(stream, 0, (size_t)length);
 
   unsigned read  = atomic_load_explicit(&audio_read, memory_order_relaxed);
@@ -121,24 +115,18 @@ static void audio_callback(void *userdata, Uint8 *stream, int length) {
 
   float *output = (float *)stream;
 
-  for (unsigned i = 0; i < count; i++) {
-    if (read == write) {
-      break;
-    }
-
+  for (unsigned i = 0; i < count && read != write; i++, read++) {
     output[i] = audio_buffer[read & AUDIO_BUFFER_MASK];
-    read++;
   }
 
   atomic_store_explicit(&audio_read, read, memory_order_release);
 }
 
 static void pace_emulation(void) {
-  Uint64 now = SDL_GetPerformanceCounter();
-
-  if (!emulation_frame_duration) {
+  if (!emulation_frame_duration)
     return;
-  }
+
+  Uint64 now = SDL_GetPerformanceCounter();
 
   if (!emulation_frame_deadline) {
     emulation_frame_deadline = now + emulation_frame_duration;
@@ -183,6 +171,9 @@ static int emulate(void *data) {
 }
 
 static bool keyboard_button_state(unsigned player, InputButton button) {
+  int          key_count = 0;
+  const Uint8 *keys      = SDL_GetKeyboardState(&key_count);
+
   for (unsigned i = 0;
        i < sizeof(keyboard_mapping) / sizeof(keyboard_mapping[0]);
        i++) {
@@ -190,7 +181,7 @@ static bool keyboard_button_state(unsigned player, InputButton button) {
 
     if (
       mapping->player == player && mapping->button == button &&
-      keyboard_state[mapping->key]
+      mapping->key >= 0 && mapping->key < key_count && keys[mapping->key]
     ) {
       return true;
     }
@@ -223,16 +214,14 @@ static void synchronize_inputs(NesEmulator *emulator) {
 }
 
 static void update_controller_state(unsigned index) {
-  if (index >= controller_count) {
+  if (index >= controller_count)
     return;
-  }
 
   Controller         *controller = &controllers[index];
   SDL_GameController *handle     = controller->handle;
 
-  if (!SDL_GameControllerGetAttached(handle)) {
+  if (!SDL_GameControllerGetAttached(handle))
     return;
-  }
 
   controller->buttons[INPUT_A] =
     SDL_GameControllerGetButton(handle, SDL_CONTROLLER_BUTTON_A);
@@ -247,12 +236,9 @@ static void update_controller_state(unsigned index) {
     SDL_GameControllerGetButton(handle, SDL_CONTROLLER_BUTTON_START);
 
   Sint16 left_x = SDL_GameControllerGetAxis(handle, SDL_CONTROLLER_AXIS_LEFTX);
-
   Sint16 left_y = SDL_GameControllerGetAxis(handle, SDL_CONTROLLER_AXIS_LEFTY);
-
   Sint16 right_x =
     SDL_GameControllerGetAxis(handle, SDL_CONTROLLER_AXIS_RIGHTX);
-
   Sint16 right_y =
     SDL_GameControllerGetAxis(handle, SDL_CONTROLLER_AXIS_RIGHTY);
 
@@ -292,15 +278,13 @@ static void initialize_controllers(NesEmulator *emulator) {
 
   for (int i = 0; i < joystick_count && controller_count < MAX_CONTROLLERS;
        i++) {
-    if (!SDL_IsGameController(i)) {
+    if (!SDL_IsGameController(i))
       continue;
-    }
 
     SDL_GameController *handle = SDL_GameControllerOpen(i);
 
     if (!handle) {
       fprintf(stderr, "Controller initialization failed: %s\n", SDL_GetError());
-
       continue;
     }
 
@@ -318,7 +302,6 @@ static void initialize_controllers(NesEmulator *emulator) {
     controller->instance_id = instance_id;
 
     SDL_GameControllerUpdate();
-
     update_controller_state(controller_count);
 
     printf(
@@ -345,9 +328,6 @@ static void
 handle_controller_event(NesEmulator *emulator, const SDL_Event *event) {
   switch (event->type) {
     case SDL_CONTROLLERDEVICEADDED:
-      initialize_controllers(emulator);
-      break;
-
     case SDL_CONTROLLERDEVICEREMOVED:
       initialize_controllers(emulator);
       break;
@@ -371,16 +351,6 @@ handle_controller_event(NesEmulator *emulator, const SDL_Event *event) {
     default:
       break;
   }
-}
-
-static void set_key(NesEmulator *emulator, SDL_Scancode key, bool state) {
-  if (key < 0 || key >= SDL_NUM_SCANCODES) {
-    return;
-  }
-
-  keyboard_state[key] = state;
-
-  synchronize_inputs(emulator);
 }
 
 static bool initialize_audio(void) {
@@ -433,13 +403,10 @@ static bool initialize_video(void) {
     window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC
   );
 
-  if (!renderer) {
+  if (!renderer)
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
-  }
-
-  if (!renderer) {
+  if (!renderer)
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
-  }
 
   if (!renderer) {
     fprintf(stderr, "Renderer creation failed: %s\n", SDL_GetError());
@@ -497,9 +464,8 @@ static void cleanup(NesEmulator *emulator) {
 
   close_controllers();
 
-  if (emulator) {
+  if (emulator)
     NesEmulator_dump(emulator);
-  }
 
   if (frame_mutex) {
     SDL_DestroyMutex(frame_mutex);
@@ -561,7 +527,6 @@ int main(int argc, char **argv) {
   }
 
   const char *error = NULL;
-
   NesEmulator_load_game_file(emulator, argv[1], &error);
 
   if (error) {
@@ -593,7 +558,6 @@ int main(int argc, char **argv) {
 
   if (!emulation_thread) {
     fprintf(stderr, "Emulation thread creation failed: %s\n", SDL_GetError());
-
     cleanup(emulator);
     return 1;
   }
@@ -623,20 +587,9 @@ int main(int argc, char **argv) {
           break;
 
         case SDL_KEYDOWN:
-          if (event.key.repeat) {
-            break;
-          }
-
-          if (event.key.keysym.sym == SDLK_ESCAPE) {
+          if (!event.key.repeat && event.key.keysym.sym == SDLK_ESCAPE) {
             atomic_store(&running, false);
-          } else {
-            set_key(emulator, event.key.keysym.scancode, true);
           }
-
-          break;
-
-        case SDL_KEYUP:
-          set_key(emulator, event.key.keysym.scancode, false);
           break;
 
         case SDL_CONTROLLERDEVICEADDED:
@@ -652,22 +605,21 @@ int main(int argc, char **argv) {
       }
     }
 
+    SDL_GameControllerUpdate();
+    synchronize_inputs(emulator);
+
     SDL_LockMutex(frame_mutex);
-
     SDL_UpdateTexture(texture, NULL, frame_data, WIDTH * sizeof(u32));
-
     SDL_UnlockMutex(frame_mutex);
 
     SDL_RenderClear(renderer);
     SDL_RenderCopy(renderer, texture, NULL, NULL);
     SDL_RenderPresent(renderer);
 
-    if (!renderer_vsync) {
+    if (!renderer_vsync)
       SDL_Delay(1);
-    }
   }
 
   cleanup(emulator);
-
   return 0;
 }

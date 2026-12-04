@@ -40,4 +40,6 @@ bool Cartridge_irqLine(NesCartridge *cartridge);
 void Cartridge_notifyScanline(NesCartridge *cartridge);
 void Cartridge_latch(NesCartridge *cartridge, u8 val);
 
+void Cartridge_cpu_step(NesCartridge *cartridge);
+
 #endif
