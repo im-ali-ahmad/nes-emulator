@@ -5,7 +5,7 @@
 #define increment_x private_NesPPU_increment_x
 #define increment_y private_NesPPU_increment_y
 
-enum {
+enum NTSCConstants {
   NTSC_SCANLINES    = 262,
   NTSC_PRERENDER    = 261,
   NTSC_VBLANK       = 241,

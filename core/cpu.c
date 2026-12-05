@@ -710,7 +710,7 @@ static void sei(NesCPU *c, u16 addr) {
 }
 
 static void brk(NesCPU *c, u16 addr) {
-  read(c, c->pc++);
+  c->pc++;
   push(c, c->pc >> 8);
   push(c, c->pc & 0xFF);
   push(c, c->p | B | U);

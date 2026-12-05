@@ -5,7 +5,7 @@
 #define increment_x private_NesPPU_increment_x
 #define increment_y private_NesPPU_increment_y
 
-enum {
+enum PALConstants {
   PAL_SCANLINES         = 312,
   PAL_PRERENDER         = 311,
   PAL_VBLANK            = 241,
