@@ -1,7 +1,6 @@
-#include "emulator.h"
-
 #include <SDL2/SDL.h>
 #include <math.h>
+#include <nes/emulator.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
