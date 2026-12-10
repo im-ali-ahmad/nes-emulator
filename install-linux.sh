@@ -46,6 +46,11 @@ __COMPILE_FILES() {
 }
 
 INSTALL_EXE() {
+  echo ""
+  echo "==================================="
+  echo "INSTALLING NES-EMULATOR EXECUTEABLE"
+  echo "==================================="
+
   i=0
 
   for file in $EXE_FILES; do
@@ -98,6 +103,11 @@ INSTALL_EXE() {
 }
 
 INSTALL_LIBRARY() {
+  echo ""
+  echo "==================================="
+  echo "  INSTALLING NES-EMULATOR LIBRARY  "
+  echo "==================================="
+
   INCLUDE="/usr/local/include/nes"
 
   if [[ -d $INCLUDE ]]; then

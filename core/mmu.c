@@ -50,15 +50,19 @@ static void write_cpu(GlobalMemory *m, u16 addr, const u8 val) {
 
 static inline void tick_ppu(GlobalMemory *m) {
   NesPPU_tick(m->ppu, m->cartridge->region);
-  bool line = m->ppu->nmi_output;
-  if (line && !m->cpu->nmi_line)
-    m->cpu->nmi_pending = true;
-  m->cpu->nmi_line = line;
 
   if (m->ppu->frame_ready) {
     m->ppu->frame_ready = false;
     m->on_frame_ready(m->emulator, m->ppu->framebuffer);
   }
+}
+
+static inline void sample_interrupts(GlobalMemory *m) {
+  NesCPU *cpu = m->cpu;
+  bool    nmi = m->ppu->nmi_output;
+  if (nmi && !cpu->nmi_line)
+    cpu->nmi_pending = true;
+  cpu->nmi_line = nmi;
 }
 
 static void clock(GlobalMemory *m) {
@@ -70,11 +74,8 @@ static void clock(GlobalMemory *m) {
   m->apu->dmc.dma_val    = m->cpu->dmcdma_val;
   m->apu->dmc.dma_ready  = m->cpu->dmcdma_ready;
 
-  m->cpu->irq_line = Cartridge_irqLine(m->cartridge) ||
-                     m->apu->frame_counter.irq_pending ||
-                     m->apu->dmc.irq_pending;
-
   m->audio_accum += 1.0;
+
   if (m->audio_accum >= m->steps_per_sample) {
     m->audio_accum -= m->steps_per_sample;
     m->on_audio_ready(m->emulator, NesAPU_generate_sample(m->apu));
@@ -84,10 +85,17 @@ static void clock(GlobalMemory *m) {
   tick_ppu(m);
   tick_ppu(m);
 
-  if (++m->ppu_bursts == 5 && m->cartridge->region == PAL) {
-    tick_ppu(m);
-    m->ppu_bursts = 0;
+  if (m->cartridge->region == PAL) {
+    if (++m->ppu_bursts == 5) {
+      tick_ppu(m);
+      m->ppu_bursts = 0;
+    }
   }
+
+  sample_interrupts(m);
+  m->cpu->irq_line = Cartridge_irqLine(m->cartridge) ||
+                     m->apu->frame_counter.irq_pending ||
+                     m->apu->dmc.irq_pending;
 }
 
 static u16 mirror_nt(u16 addr, NesMirroring mirror) {

@@ -49,6 +49,11 @@ typedef enum NesCPUFlag {
 static inline void clock(NesCPU *c) {
   c->steps++;
   c->clock(c->memory);
+
+  if (!c->nmi_previous && c->nmi_line)
+    c->nmi_pending = true;
+  c->nmi_previous = c->nmi_line;
+  c->irq_sampled  = c->irq_line;
 }
 
 static inline void write(NesCPU *c, u16 addr, const u8 val) {
@@ -149,15 +154,19 @@ static void reset(NesCPU *c) {
   c->pc |= read(c, 0xFFFD) << 8;
 }
 
-static inline void interrupt_vector(NesCPU *c) {
-  u16 vector = 0xFFFE;
-  if (c->nmi_pending) {
+static inline bool select_interrupt_vector(NesCPU *c) {
+  bool nmi = c->nmi_pending;
+  if (nmi)
     c->nmi_pending = false;
-    vector         = 0xFFFA;
-  }
+  return nmi;
+}
 
-  c->pc = read(c, vector);
-  c->pc |= read(c, vector + 1) << 8;
+static void fetch_interrupt_vector(NesCPU *c, bool nmi) {
+  u16 vector = nmi ? 0xFFFA : 0xFFFE;
+  u8  lo     = read(c, vector);
+  set_flag(c, I, true);
+  u8 hi = read(c, vector + 1);
+  c->pc = ((u16)hi << 8) | lo;
 }
 
 static void interrupt(NesCPU *c) {
@@ -165,9 +174,9 @@ static void interrupt(NesCPU *c) {
   read(c, c->pc);
   push(c, c->pc >> 8);
   push(c, c->pc & 0xFF);
-  push(c, c->p | U & ~B);
-  set_flag(c, I, true);
-  interrupt_vector(c);
+  bool nmi = select_interrupt_vector(c);
+  push(c, (c->p | U) & ~B);
+  fetch_interrupt_vector(c, nmi);
 }
 
 static void execute_opcode(NesCPU *cpu, const u8 byte);
@@ -183,13 +192,27 @@ void NesCPU_execute(NesCPU *c) {
     return;
   }
 
-  bool irq_possible = !get_flag(c, I);
+  if (c->interrupt_pending) {
+    c->interrupt_pending = false;
+    interrupt(c);
+    return;
+  }
+
+  bool irq_disabled = get_flag(c, I);
 
   u8 opcode = read(c, c->pc++);
   execute_opcode(c, opcode);
 
-  if (c->nmi_pending || (c->irq_line && irq_possible)) {
-    interrupt(c);
+  if (opcode == 0x40) {
+    irq_disabled = get_flag(c, I);
+  }
+
+  if (c->nmi_pending) {
+    c->interrupt_pending = true;
+    c->interrupt_is_nmi  = true;
+  } else if (c->irq_sampled && !irq_disabled) {
+    c->interrupt_pending = true;
+    c->interrupt_is_nmi  = false;
   }
 }
 
@@ -713,9 +736,9 @@ static void brk(NesCPU *c, u16 addr) {
   c->pc++;
   push(c, c->pc >> 8);
   push(c, c->pc & 0xFF);
+  bool nmi = select_interrupt_vector(c);
   push(c, c->p | B | U);
-  set_flag(c, I, true);
-  interrupt_vector(c);
+  fetch_interrupt_vector(c, nmi);
 }
 
 static void jmp(NesCPU *c, u16 addr) {
