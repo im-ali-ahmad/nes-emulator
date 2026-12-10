@@ -29,6 +29,7 @@ typedef struct GlobalMemory {
   u8 controllers[2][3];
 
   f64 audio_accum;
+  f64 audio_previous_sample;
   f64 steps_per_sample;
   u16 audio_rate;
   u8  ppu_bursts;

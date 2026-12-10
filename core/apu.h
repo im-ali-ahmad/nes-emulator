@@ -90,6 +90,7 @@ typedef struct {
   u8   sample_buffer;
   u8   shift_register;
   u8   bits_remaining;
+  u8   rate_index;
   u16  timer_period;
   u16  timer_counter;
   u16  sample_address;
@@ -138,9 +139,12 @@ typedef struct NesAPU {
   private_NesAPU_DMC          dmc;
   private_NesAPU_FrameCounter frame_counter;
   private_NesAPU_Mixer        mixer;
+  f64                         high_pass_input;
+  f64                         high_pass_output;
+  f64                         low_pass_output;
+  f64                         audio_output;
   bool                        even_cycle : 1;
   bool                        apu_enabled : 1;
-  bool                        dmc_dma_val_ready : 1;
 } NesAPU;
 
 NesAPU *NesAPU_new(GlobalMemory *memory);

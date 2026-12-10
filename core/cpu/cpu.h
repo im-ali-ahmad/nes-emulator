@@ -38,6 +38,7 @@ typedef struct NesCPU {
   bool nmi_edge_detected : 1;
   bool nmi_pending : 1;
   bool irq_line_sampled : 1;
+  bool irq_detector_pending : 1;
   bool irq_sampled : 1;
   bool irq_line : 1;
   bool interrupt_pending : 1;

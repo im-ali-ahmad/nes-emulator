@@ -55,7 +55,8 @@ static inline void clock(NesCPU *c) {
   c->nmi_edge_detected = c->nmi_line && !c->nmi_previous;
   c->nmi_previous      = c->nmi_line;
 
-  c->irq_sampled      = c->irq_line_sampled;
+  c->irq_sampled          = c->irq_detector_pending;
+  c->irq_detector_pending = c->irq_line_sampled;
   c->irq_line_sampled = c->irq_line;
 }
 
@@ -75,6 +76,10 @@ static u8 read(NesCPU *c, u16 addr) {
     c->dmcdma_pending = false;
     c->dmcdma_ready   = false;
 
+    if (c->memory && c->memory->apu) {
+      c->memory->apu->dmc.dma_pending = false;
+    }
+
     bool was_halted = c->halted;
 
     if (!was_halted) {
@@ -91,7 +96,7 @@ static u8 read(NesCPU *c, u16 addr) {
     c->dmcdma_ready = true;
 
     c->halted = was_halted;
-    return __read(c, addr);
+    return read(c, addr);
   }
 
   if (c->oamdma_pending) {

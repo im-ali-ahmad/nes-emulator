@@ -59,19 +59,32 @@ static inline void tick_ppu(GlobalMemory *m) {
 
 static void clock(GlobalMemory *m) {
   Cartridge_cpu_step(m->cartridge);
+
+  m->apu->dmc.dma_val    = m->cpu->dmcdma_val;
+  m->apu->dmc.dma_ready  = m->cpu->dmcdma_ready;
+  m->cpu->dmcdma_ready   = false;
+
   NesAPU_tick(m->apu);
 
   m->cpu->dmcdma_pending = m->apu->dmc.dma_pending;
   m->cpu->dmcdma_addr    = m->apu->dmc.dma_addr;
-  m->apu->dmc.dma_val    = m->cpu->dmcdma_val;
-  m->apu->dmc.dma_ready  = m->cpu->dmcdma_ready;
 
-  m->audio_accum += 1.0;
+  f64 current_sample = NesAPU_generate_sample(m->apu);
+  f64 remaining      = 1.0;
+  f64 phase          = m->audio_accum;
 
-  if (m->audio_accum >= m->steps_per_sample) {
-    m->audio_accum -= m->steps_per_sample;
-    m->on_audio_ready(m->emulator, NesAPU_generate_sample(m->apu));
+  while (phase + remaining >= m->steps_per_sample) {
+    remaining -= m->steps_per_sample - phase;
+    f64 fraction = 1.0 - remaining;
+    f64 sample =
+      m->audio_previous_sample +
+      (current_sample - m->audio_previous_sample) * fraction;
+    m->on_audio_ready(m->emulator, sample);
+    phase = 0.0;
   }
+
+  m->audio_accum          = phase + remaining;
+  m->audio_previous_sample = current_sample;
 
   tick_ppu(m);
   tick_ppu(m);
@@ -195,12 +208,14 @@ void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart) {
 
     mem->cartridge = cart;
     NesAPU_change_region(mem->apu, cart->region);
+    NesAPU_reset(mem->apu);
 
     NesCPU_reset(mem->cpu);
     mem->cpu->steps = 0;
     NesPPU_reset(mem->ppu);
 
     mem->audio_accum = 0.0;
+    mem->audio_previous_sample = 0.0;
     mem->ppu_bursts  = 0;
 
     f64 cpu_speed;
