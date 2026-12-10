@@ -57,7 +57,7 @@ static inline void clock(NesCPU *c) {
 
   c->irq_sampled          = c->irq_detector_pending;
   c->irq_detector_pending = c->irq_line_sampled;
-  c->irq_line_sampled = c->irq_line;
+  c->irq_line_sampled     = c->irq_line;
 }
 
 static inline void write(NesCPU *c, u16 addr, const u8 val) {
@@ -166,13 +166,14 @@ static inline bool select_interrupt_vector(NesCPU *c) {
   return nmi;
 }
 
-static inline void poll_interrupts(NesCPU *c, bool irq_disabled) {
+static inline void
+poll_interrupts(NesCPU *c, bool irq_disabled, bool irq_sampled) {
   if (c->interrupt_pending)
     return;
 
   if (c->nmi_pending) {
     c->interrupt_pending = true;
-  } else if (c->irq_sampled && !irq_disabled) {
+  } else if (irq_sampled && !irq_disabled) {
     c->interrupt_pending = true;
   }
 }
@@ -336,6 +337,7 @@ static void execute_branch(NesCPU *c, i8 offset) {
   c->pc += offset;
 
   if ((c->pc & 0xFF00) != (old & 0xFF00)) {
+    poll_interrupts(c, get_flag(c, I), c->irq_detector_pending);
     read(c, (old & 0xFF00) | (c->pc & 0xFF));
   }
 }
@@ -1175,14 +1177,15 @@ static const OPCode OPCODE_MAP[256] = {
 static void execute_opcode(NesCPU *cpu, const u8 byte, bool irq_disabled) {
   const OPCode OPCODE = OPCODE_MAP[byte];
   bool         branch = (byte & 0x1F) == 0x10;
-  if (branch)
-    poll_interrupts(cpu, irq_disabled);
+  if (branch) {
+    poll_interrupts(cpu, irq_disabled, cpu->irq_detector_pending);
+  }
 
   u16 addr = OPCODE.fetch(cpu, OPCODE.force_dummy);
   OPCODE.execute(cpu, addr);
 
   if (!branch && byte != 0x00) {
     bool poll_irq_disabled = byte == 0x40 ? get_flag(cpu, I) : irq_disabled;
-    poll_interrupts(cpu, poll_irq_disabled);
+    poll_interrupts(cpu, poll_irq_disabled, cpu->irq_sampled);
   }
 }
