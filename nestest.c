@@ -1,3 +1,19 @@
+/**
+ * RUN THIS TEST
+ *
+ * Requires:
+ * - assets/nestest/nestest.prg
+ * - assets/nestest/result.bin
+ *
+ * - core/cpu.c
+ *
+ * Compile:
+ * - clang -O3 -std=c23 -march=native nestest.c core/cpu.c -o nestest
+ *
+ * Runnning:
+ * - ./nestest
+ */
+
 #include "core/cpu.h"
 
 #include <stdio.h>
