@@ -16,9 +16,6 @@ LIB_C_FILES="
   core/mmu.c
   core/ppu.c
   core/cartridge/cartridge.c
-  core/ppu/ppu_NTSC.c
-  core/ppu/ppu_PAL.c
-  core/ppu/ppu_DENDY.c
 "
 
 LIB_CPP_CILES="
