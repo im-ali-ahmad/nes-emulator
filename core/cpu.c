@@ -50,10 +50,13 @@ static inline void clock(NesCPU *c) {
   c->steps++;
   c->clock(c->memory);
 
-  if (!c->nmi_previous && c->nmi_line)
+  if (c->nmi_edge_detected)
     c->nmi_pending = true;
-  c->nmi_previous = c->nmi_line;
-  c->irq_sampled  = c->irq_line;
+  c->nmi_edge_detected = c->nmi_line && !c->nmi_previous;
+  c->nmi_previous      = c->nmi_line;
+
+  c->irq_sampled      = c->irq_line_sampled;
+  c->irq_line_sampled = c->irq_line;
 }
 
 static inline void write(NesCPU *c, u16 addr, const u8 val) {
@@ -76,14 +79,13 @@ static u8 read(NesCPU *c, u16 addr) {
 
     if (!was_halted) {
       c->halted = true;
-      clock(c);
+      __read(c, addr);
     }
 
     __read(c, addr);
 
-    if (c->steps & 1) {
-      clock(c);
-    }
+    if (c->steps & 1)
+      __read(c, addr);
 
     c->dmcdma_val   = __read(c, c->dmcdma_addr);
     c->dmcdma_ready = true;
@@ -95,15 +97,13 @@ static u8 read(NesCPU *c, u16 addr) {
   if (c->oamdma_pending) {
     c->oamdma_pending = false;
     c->oamdma_active  = true;
+    c->halted         = true;
 
-    c->halted = true;
-    clock(c);
+    __read(c, addr);
+    if (c->steps & 1)
+      __read(c, addr);
 
-    if (c->steps & 1) {
-      clock(c);
-    }
-
-    for (u16 _ = 0; _ < 256; _++) {
+    for (u16 i = 0; i < 256; i++) {
       u8 val = read(c, c->oamdma_addr++);
       write(c, 0x2004, val);
     }
@@ -155,10 +155,21 @@ static void reset(NesCPU *c) {
 }
 
 static inline bool select_interrupt_vector(NesCPU *c) {
-  bool nmi = c->nmi_pending;
-  if (nmi)
-    c->nmi_pending = false;
+  bool nmi             = c->nmi_pending || c->nmi_edge_detected;
+  c->nmi_pending       = false;
+  c->nmi_edge_detected = false;
   return nmi;
+}
+
+static inline void poll_interrupts(NesCPU *c, bool irq_disabled) {
+  if (c->interrupt_pending)
+    return;
+
+  if (c->nmi_pending) {
+    c->interrupt_pending = true;
+  } else if (c->irq_sampled && !irq_disabled) {
+    c->interrupt_pending = true;
+  }
 }
 
 static void fetch_interrupt_vector(NesCPU *c, bool nmi) {
@@ -179,7 +190,7 @@ static void interrupt(NesCPU *c) {
   fetch_interrupt_vector(c, nmi);
 }
 
-static void execute_opcode(NesCPU *cpu, const u8 byte);
+static void execute_opcode(NesCPU *cpu, const u8 byte, bool irq_disabled);
 
 void NesCPU_execute(NesCPU *c) {
   if (c->jammed) {
@@ -198,22 +209,8 @@ void NesCPU_execute(NesCPU *c) {
     return;
   }
 
-  bool irq_disabled = get_flag(c, I);
-
   u8 opcode = read(c, c->pc++);
-  execute_opcode(c, opcode);
-
-  if (opcode == 0x40) {
-    irq_disabled = get_flag(c, I);
-  }
-
-  if (c->nmi_pending) {
-    c->interrupt_pending = true;
-    c->interrupt_is_nmi  = true;
-  } else if (c->irq_sampled && !irq_disabled) {
-    c->interrupt_pending = true;
-    c->interrupt_is_nmi  = false;
-  }
+  execute_opcode(c, opcode, get_flag(c, I));
 }
 
 typedef u16 (*Fetch)(NesCPU *c, bool force_dummy);
@@ -1170,8 +1167,17 @@ static const OPCode OPCODE_MAP[256] = {
   {abx, isc, true },
 };
 
-static void execute_opcode(NesCPU *cpu, const u8 byte) {
+static void execute_opcode(NesCPU *cpu, const u8 byte, bool irq_disabled) {
   const OPCode OPCODE = OPCODE_MAP[byte];
-  u16          addr   = OPCODE.fetch(cpu, OPCODE.force_dummy);
+  bool         branch = (byte & 0x1F) == 0x10;
+  if (branch)
+    poll_interrupts(cpu, irq_disabled);
+
+  u16 addr = OPCODE.fetch(cpu, OPCODE.force_dummy);
   OPCODE.execute(cpu, addr);
+
+  if (!branch && byte != 0x00) {
+    bool poll_irq_disabled = byte == 0x40 ? get_flag(cpu, I) : irq_disabled;
+    poll_interrupts(cpu, poll_irq_disabled);
+  }
 }

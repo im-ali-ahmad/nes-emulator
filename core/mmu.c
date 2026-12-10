@@ -57,14 +57,6 @@ static inline void tick_ppu(GlobalMemory *m) {
   }
 }
 
-static inline void sample_interrupts(GlobalMemory *m) {
-  NesCPU *cpu = m->cpu;
-  bool    nmi = m->ppu->nmi_output;
-  if (nmi && !cpu->nmi_line)
-    cpu->nmi_pending = true;
-  cpu->nmi_line = nmi;
-}
-
 static void clock(GlobalMemory *m) {
   Cartridge_cpu_step(m->cartridge);
   NesAPU_tick(m->apu);
@@ -92,7 +84,7 @@ static void clock(GlobalMemory *m) {
     }
   }
 
-  sample_interrupts(m);
+  m->cpu->nmi_line = m->ppu->nmi_output;
   m->cpu->irq_line = Cartridge_irqLine(m->cartridge) ||
                      m->apu->frame_counter.irq_pending ||
                      m->apu->dmc.irq_pending;

@@ -35,12 +35,12 @@ typedef struct NesCPU {
 
   bool nmi_line : 1;
   bool nmi_previous : 1;
+  bool nmi_edge_detected : 1;
   bool nmi_pending : 1;
+  bool irq_line_sampled : 1;
   bool irq_sampled : 1;
   bool irq_line : 1;
   bool interrupt_pending : 1;
-  bool interrupt_is_nmi : 1;
-  bool irq_poll_disabled : 1;
 } NesCPU;
 
 NesCPU *NesCPU_new(
