@@ -8,9 +8,8 @@ A C/C++ NES emulator with SDL2.
 - [assets/](assets) - ROM and test data
 - [test/](test) - cartridge loader test
 - [include/](include) - public headers
-- [nes-test-roms/](nes-test-roms) - NES test ROM submodule
-- [test-results.txt](test-results.txt) - recorded test results
-- [compilable-files.txt](compilable-files.txt) - All files needed to be compiled
+- [nes-test-roms/](est-roms) - NES test ROMs
+- [test-results.txt](assets/test-results.txt) - recorded test results
 
 ## License
 
