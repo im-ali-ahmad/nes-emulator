@@ -119,7 +119,6 @@ INSTALL_LIBRARY() {
   sudo cp -aL include/emulator.h $INCLUDE/
   sudo cp -aL include/core/*.h $INCLUDE/core/
   sudo cp -aL include/core/cartridge/*.h $INCLUDE/core/cartridge/
-  sudo cp -aL include/core/cpu/*.h $INCLUDE/core/cpu/
   sudo cp -aL include/core/cartridge/mappers/*.hpp $INCLUDE/core/cartridge/mappers/
   echo ""
 

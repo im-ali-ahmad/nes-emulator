@@ -3,7 +3,7 @@
 
 #include "apu.h"
 #include "cartridge/cartridge.h"
-#include "cpu/cpu.h"
+#include "cpu.h"
 #include "ppu.h"
 #include "types.h"
 
