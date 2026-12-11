@@ -48,6 +48,7 @@ typedef enum NesCPUFlag {
 
 static inline void clock(NesCPU *c) {
   c->steps++;
+  c->bus_cycles++;
   c->clock(c->memory);
 
   if (c->nmi_edge_detected)
@@ -60,65 +61,154 @@ static inline void clock(NesCPU *c) {
   c->irq_line_sampled     = c->irq_line;
 }
 
-static inline void write(NesCPU *c, u16 addr, const u8 val) {
+static inline void raw_write(NesCPU *c, u16 addr, const u8 val) {
   c->write(c->memory, addr, val);
   clock(c);
 }
 
-static inline u8 __read(NesCPU *c, u16 addr) {
+static inline u8 raw_read(NesCPU *c, u16 addr) {
   c->read(c->memory, addr, &c->last_bus);
   clock(c);
   return c->last_bus;
 }
 
-static u8 read(NesCPU *c, u16 addr) {
+static inline void update_halted(NesCPU *c) {
+  c->halted = c->oamdma_active || c->dmcdma_active;
+}
+
+static inline void begin_dmc_dma(NesCPU *c, bool halt_already_done) {
+  c->dmcdma_pending = false;
+  c->dmcdma_ready   = false;
+  c->dmcdma_active  = true;
+  c->dmcdma_phase   = halt_already_done ? NES_CPU_DMC_DMA_DUMMY
+                                        : NES_CPU_DMC_DMA_HALT;
+
+  if (c->memory && c->memory->apu) {
+    c->memory->apu->dmc.dma_pending = false;
+  }
+
+  update_halted(c);
+}
+
+static inline void dmc_dma_get(NesCPU *c) {
+  c->read(c->memory, c->dmcdma_addr, &c->last_bus);
+  c->dmcdma_val   = c->last_bus;
+  c->dmcdma_ready = true;
+  clock(c);
+}
+
+static void finish_dmc_dma(NesCPU *c, u16 halt_addr, bool halt_already_done) {
+  begin_dmc_dma(c, halt_already_done);
+
+  while (c->dmcdma_phase != NES_CPU_DMC_DMA_IDLE) {
+    switch (c->dmcdma_phase) {
+      case NES_CPU_DMC_DMA_HALT:
+        raw_read(c, halt_addr);
+        c->dmcdma_phase = NES_CPU_DMC_DMA_DUMMY;
+        break;
+
+      case NES_CPU_DMC_DMA_DUMMY:
+        raw_read(c, halt_addr);
+        c->dmcdma_phase = (c->bus_cycles & 1)
+                            ? NES_CPU_DMC_DMA_ALIGN
+                            : NES_CPU_DMC_DMA_GET;
+        break;
+
+      case NES_CPU_DMC_DMA_ALIGN:
+        raw_read(c, halt_addr);
+        c->dmcdma_phase = NES_CPU_DMC_DMA_GET;
+        break;
+
+      case NES_CPU_DMC_DMA_GET:
+        dmc_dma_get(c);
+        c->dmcdma_phase = NES_CPU_DMC_DMA_IDLE;
+        c->dmcdma_active = false;
+        update_halted(c);
+        break;
+
+      case NES_CPU_DMC_DMA_IDLE:
+        break;
+    }
+  }
+}
+
+static void finish_oam_dma(NesCPU *c, u16 halt_addr) {
+  c->oamdma_pending = false;
+  c->oamdma_active  = true;
+  c->oamdma_index   = 0;
+  c->oamdma_phase   = NES_CPU_OAM_DMA_HALT;
+  update_halted(c);
+
+  raw_read(c, halt_addr);
   if (c->dmcdma_pending) {
-    c->dmcdma_pending = false;
-    c->dmcdma_ready   = false;
-
-    if (c->memory && c->memory->apu) {
-      c->memory->apu->dmc.dma_pending = false;
-    }
-
-    bool was_halted = c->halted;
-
-    if (!was_halted) {
-      c->halted = true;
-      __read(c, addr);
-    }
-
-    __read(c, addr);
-
-    if (c->steps & 1)
-      __read(c, addr);
-
-    c->dmcdma_val   = __read(c, c->dmcdma_addr);
-    c->dmcdma_ready = true;
-
-    c->halted = was_halted;
-    return read(c, addr);
+    finish_dmc_dma(c, halt_addr, true);
   }
 
+  c->oamdma_phase = (c->bus_cycles & 1)
+                      ? NES_CPU_OAM_DMA_ALIGN
+                      : NES_CPU_OAM_DMA_GET;
+
+  while (c->oamdma_phase != NES_CPU_OAM_DMA_IDLE) {
+    switch (c->oamdma_phase) {
+      case NES_CPU_OAM_DMA_ALIGN:
+        if (c->dmcdma_pending) {
+          finish_dmc_dma(c, halt_addr, true);
+          c->oamdma_phase = (c->bus_cycles & 1)
+                              ? NES_CPU_OAM_DMA_ALIGN
+                              : NES_CPU_OAM_DMA_GET;
+        } else {
+          raw_read(c, halt_addr);
+          c->oamdma_phase = NES_CPU_OAM_DMA_GET;
+        }
+        break;
+
+      case NES_CPU_OAM_DMA_GET:
+        if (c->dmcdma_pending) {
+          raw_read(c, c->oamdma_addr);
+          finish_dmc_dma(c, c->oamdma_addr, true);
+          c->oamdma_phase = (c->bus_cycles & 1)
+                              ? NES_CPU_OAM_DMA_ALIGN
+                              : NES_CPU_OAM_DMA_GET;
+          break;
+        }
+
+        c->oamdma_latch = raw_read(c, c->oamdma_addr);
+        c->oamdma_phase = NES_CPU_OAM_DMA_PUT;
+        break;
+
+      case NES_CPU_OAM_DMA_PUT:
+        raw_write(c, 0x2004, c->oamdma_latch);
+        c->oamdma_addr++;
+        c->oamdma_index++;
+        c->oamdma_phase =
+          c->oamdma_index == 256 ? NES_CPU_OAM_DMA_IDLE
+                                  : NES_CPU_OAM_DMA_GET;
+        break;
+
+      case NES_CPU_OAM_DMA_HALT:
+      case NES_CPU_OAM_DMA_IDLE:
+        break;
+    }
+  }
+
+  c->oamdma_active = false;
+  update_halted(c);
+}
+
+static u8 read(NesCPU *c, u16 addr) {
   if (c->oamdma_pending) {
-    c->oamdma_pending = false;
-    c->oamdma_active  = true;
-    c->halted         = true;
-
-    __read(c, addr);
-    if (c->steps & 1)
-      __read(c, addr);
-
-    for (u16 i = 0; i < 256; i++) {
-      u8 val = read(c, c->oamdma_addr++);
-      write(c, 0x2004, val);
-    }
-
-    c->oamdma_active = false;
-    c->halted        = false;
-    return read(c, addr);
+    finish_oam_dma(c, addr);
   }
 
-  return __read(c, addr);
+  while (c->dmcdma_pending) {
+    finish_dmc_dma(c, addr, false);
+  }
+
+  return raw_read(c, addr);
+}
+
+static inline void write(NesCPU *c, u16 addr, const u8 val) {
+  raw_write(c, addr, val);
 }
 
 static inline void push(NesCPU *c, const u8 val) {

@@ -97,23 +97,10 @@ typedef struct NesPPU {
   bool frame_ready : 1;
 } NesPPU;
 
-void private_NesPPU_tick_NTSC(NesPPU *ppu);
-void private_NesPPU_tick_PAL(NesPPU *ppu);
-void private_NesPPU_tick_DENDY(NesPPU *ppu);
-
-void private_NesPPU_write(NesPPU *ppu, u16 addr, u8 val);
-u8   private_NesPPU_read(NesPPU *ppu, u16 addr);
-
-bool private_NesPPU_rendering(NesPPU *p);
-void private_NesPPU_update_nmi(NesPPU *p);
-void private_NesPPU_increment_x(NesPPU *p);
-void private_NesPPU_increment_y(NesPPU *p);
-void private_NesPPU_increment_v(NesPPU *p);
-
 NesPPU *NesPPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write);
 void    NesPPU_reset(NesPPU *ppu);
-void    NesPPU_write_register(NesPPU *ppu, u8 reg, u8 val);
-void    NesPPU_read_register(NesPPU *ppu, u8 reg, u8 *val);
+void    NesPPU_write_register(NesPPU *ppu, u8 reg, u8 val, NesRegion region);
+void    NesPPU_read_register(NesPPU *ppu, u8 reg, u8 *val, NesRegion region);
 void    NesPPU_tick(NesPPU *ppu, NesRegion region);
 
 #endif

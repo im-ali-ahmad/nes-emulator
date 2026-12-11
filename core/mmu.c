@@ -4,7 +4,9 @@ static void read_cpu(GlobalMemory *m, u16 addr, u8 *val) {
   if (addr <= 0x1FFF) {
     *val = m->cpu_ram[addr & 0x7FF];
   } else if (addr <= 0x3FFF) {
-    NesPPU_read_register(m->ppu, (addr - 0x2000) & 7, val);
+    NesPPU_read_register(
+      m->ppu, (addr - 0x2000) & 7, val, m->cartridge->region
+    );
   } else if (addr == 0x4015) {
     *val = (NesAPU_read_status(m->apu) & ~0x20) | (m->cpu->last_bus & 0x20);
   } else if (addr == 0x4016 || addr == 0x4017) {
@@ -25,7 +27,9 @@ static void write_cpu(GlobalMemory *m, u16 addr, const u8 val) {
   if (addr <= 0x1FFF) {
     m->cpu_ram[addr & 0x7FF] = val;
   } else if (addr <= 0x3FFF) {
-    NesPPU_write_register(m->ppu, (addr - 0x2000) & 7, val);
+    NesPPU_write_register(
+      m->ppu, (addr - 0x2000) & 7, val, m->cartridge->region
+    );
   } else if (addr <= 0x4013) {
     NesAPU_write_register(m->apu, addr - 0x4000, val);
   } else if (addr == 0x4014) {
@@ -60,9 +64,9 @@ static inline void tick_ppu(GlobalMemory *m) {
 static void clock(GlobalMemory *m) {
   Cartridge_cpu_step(m->cartridge);
 
-  m->apu->dmc.dma_val    = m->cpu->dmcdma_val;
-  m->apu->dmc.dma_ready  = m->cpu->dmcdma_ready;
-  m->cpu->dmcdma_ready   = false;
+  m->apu->dmc.dma_val   = m->cpu->dmcdma_val;
+  m->apu->dmc.dma_ready = m->cpu->dmcdma_ready;
+  m->cpu->dmcdma_ready  = false;
 
   NesAPU_tick(m->apu);
 
@@ -76,14 +80,13 @@ static void clock(GlobalMemory *m) {
   while (phase + remaining >= m->steps_per_sample) {
     remaining -= m->steps_per_sample - phase;
     f64 fraction = 1.0 - remaining;
-    f64 sample =
-      m->audio_previous_sample +
-      (current_sample - m->audio_previous_sample) * fraction;
+    f64 sample   = m->audio_previous_sample +
+                   (current_sample - m->audio_previous_sample) * fraction;
     m->on_audio_ready(m->emulator, sample);
     phase = 0.0;
   }
 
-  m->audio_accum          = phase + remaining;
+  m->audio_accum           = phase + remaining;
   m->audio_previous_sample = current_sample;
 
   tick_ppu(m);
@@ -214,9 +217,9 @@ void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart) {
     mem->cpu->steps = 0;
     NesPPU_reset(mem->ppu);
 
-    mem->audio_accum = 0.0;
+    mem->audio_accum           = 0.0;
     mem->audio_previous_sample = 0.0;
-    mem->ppu_bursts  = 0;
+    mem->ppu_bursts            = 0;
 
     f64 cpu_speed;
     switch (cart->region) {
