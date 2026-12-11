@@ -679,7 +679,10 @@ static void background_pipeline(NesPPU *p) {
     load_sprite_indices(p);
   }
 
-  if (p->scanline == NTSC_PRERENDER && p->dot >= 280 && p->dot <= 304) {
+  if (p->scanline == (p->memory->cartridge->region == PAL ? PAL_PRERENDER
+                         : p->memory->cartridge->region == DENDY
+                           ? DENDY_PRERENDER
+                           : NTSC_PRERENDER) && p->dot >= 280 && p->dot <= 304) {
     copy_vertical_scroll(p);
   }
 }
