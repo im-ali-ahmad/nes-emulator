@@ -56,13 +56,13 @@ void NesPPU_reset(NesPPU *ppu) {
 }
 
 static inline void write(NesPPU *p, u16 addr, u8 val) {
-  p->last_bus = val;
+  p->last_bus_ppu = val;
   p->write(p->memory, addr, val);
 }
 
 static inline u8 read(NesPPU *p, u16 addr) {
-  p->read(p->memory, addr, &p->last_bus);
-  return p->last_bus;
+  p->read(p->memory, addr, &p->last_bus_ppu);
+  return p->last_bus_ppu;
 }
 
 static inline bool rendering(NesPPU *p, NesRegion region) {

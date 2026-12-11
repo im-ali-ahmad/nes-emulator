@@ -24,10 +24,10 @@
 /home/aliahmad/Projects/nes-emulator/test-roms/blargg_apu/06_len_timing_mode1.nes   ::   FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/blargg_apu/02_len_table.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/blargg_apu/10_len_halt_timing.nes   ::   FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/dmc_tests/latency.nes   ::   FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/dmc_tests/status.nes   ::   FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/dmc_tests/buffer_retained.nes   ::   FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/dmc_tests/status_irq.nes   ::   FAILED
+/home/aliahmad/Projects/nes-emulator/test-roms/dmc_tests/latency.nes   ::   UNKNOWN
+/home/aliahmad/Projects/nes-emulator/test-roms/dmc_tests/status.nes   ::   UNKNOWN
+/home/aliahmad/Projects/nes-emulator/test-roms/dmc_tests/buffer_retained.nes   ::   UNKNOWN
+/home/aliahmad/Projects/nes-emulator/test-roms/dmc_tests/status_irq.nes   ::   UNKNOWN
 /home/aliahmad/Projects/nes-emulator/test-roms/instr_misc/instr_misc.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/apu_mixer/square.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/apu_mixer/triangle.nes   ::   PASSED
@@ -38,7 +38,7 @@
 /home/aliahmad/Projects/nes-emulator/test-roms/nes15/nes15_ntsc.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/nes15/nes15_pal.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/cpu_writes/cpu_dummy_writes_oam.nes   ::   PASSED
-/home/aliahmad/Projects/nes-emulator/test-roms/cpu_writes/cpu_dummy_writes_ppumem.nes   ::   FAILED
+/home/aliahmad/Projects/nes-emulator/test-roms/cpu_writes/cpu_dummy_writes_ppumem.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/dmc_dma/dma_4016_read.nes   ::   FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/dmc_dma/double_2007_read.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/dmc_dma/read_write_2007.nes   ::   PASSED

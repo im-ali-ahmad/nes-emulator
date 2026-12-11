@@ -1,4 +1,3 @@
-Total:   171
-Passed:  114
-Failed:  35
-Unknown: 22
+Passed:  115
+Failed:  30
+Unknown: 26

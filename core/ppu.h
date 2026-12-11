@@ -19,6 +19,7 @@ typedef struct NesPPU {
   u16 scanline;
 
   u8 last_bus;
+  u8 last_bus_ppu;
 
   u8 control;
   u8 mask;
