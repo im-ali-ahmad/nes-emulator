@@ -6,7 +6,7 @@
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc3_irq/4_scanline_timing.nes   ::   UNKNOWN
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc1/mmc1_a12.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/scroll_test/scroll.nes   ::   PASSED
-/home/aliahmad/Projects/nes-emulator/test-roms/oam_stress/oam_stress.nes   ::   FAILED
+/home/aliahmad/Projects/nes-emulator/test-roms/oam_stress/oam_stress.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/volume_tests/volumes.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/dpcm_letterbox/dpcmletterbox.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/chrbanking/0_127.nes   ::   UNKNOWN
@@ -71,7 +71,7 @@
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/06_len_timing_mode1.nes   ::   FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/02_len_table.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/10_len_halt_timing.nes   ::   FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/ppu_bus/ppu_open_bus.nes   ::   FAILED
+/home/aliahmad/Projects/nes-emulator/test-roms/ppu_bus/ppu_open_bus.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/apu_test/apu_test.nes   ::   FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/vbl_nmi/1_frame_basics.nes   ::   PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/vbl_nmi/5_nmi_suppression.nes   ::   FAILED

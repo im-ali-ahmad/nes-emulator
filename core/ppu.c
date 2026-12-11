@@ -55,6 +55,31 @@ void NesPPU_reset(NesPPU *ppu) {
   ppu->write  = write;
 }
 
+static inline u32 io_decay_period(NesRegion region) {
+  return region == NTSC ? 3221591 : 3192205;
+}
+
+static inline void io_bus_tick(NesPPU *p) {
+  for (u8 i = 0; i < 8; i++) {
+    if (p->io_bus_decay[i] && --p->io_bus_decay[i] == 0) {
+      p->last_bus &= (u8) ~(1u << i);
+    }
+  }
+}
+
+static inline void
+io_bus_drive(NesPPU *p, u8 value, u8 mask, NesRegion region) {
+  u32 decay = io_decay_period(region);
+
+  p->last_bus = (p->last_bus & (u8)~mask) | (value & mask);
+
+  for (u8 i = 0; i < 8; i++) {
+    if (mask & (1u << i)) {
+      p->io_bus_decay[i] = (value & (1u << i)) ? decay : 0;
+    }
+  }
+}
+
 static inline void write(NesPPU *p, u16 addr, u8 val) {
   p->last_bus_ppu = val;
   p->write(p->memory, addr, val);
@@ -132,7 +157,7 @@ static inline void increment_v(NesPPU *p, NesRegion region) {
 }
 
 void NesPPU_write_register(NesPPU *p, u8 reg, u8 val, NesRegion region) {
-  p->last_bus = val;
+  io_bus_drive(p, val, 0xFF, region);
 
   switch (reg & 7) {
     case 0:
@@ -219,9 +244,7 @@ static inline bool sprite_in_range(const NesPPU *p, u8 y, NesRegion region) {
 
 static inline u8 reverse_bits(u8 value) {
   value = (u8)(((value & 0x55) << 1) | ((value >> 1) & 0x55));
-
   value = (u8)(((value & 0x33) << 2) | ((value >> 2) & 0x33));
-
   return (u8)((value << 4) | (value >> 4));
 }
 
@@ -650,7 +673,7 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
 
       update_nmi(p);
 
-      p->last_bus = *val;
+      io_bus_drive(p, *val, 0xE0, region);
       break;
 
     case 4:
@@ -658,9 +681,13 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
         *val = p->oam_bus;
       } else {
         *val = p->primary_oam[p->oam_addr];
+
+        if ((p->oam_addr & 3) == 2) {
+          *val &= 0xE3;
+        }
       }
 
-      p->last_bus = *val;
+      io_bus_drive(p, *val, 0xFF, region);
       break;
 
     case 7: {
@@ -675,7 +702,7 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
         p->read_buffer = read(p, addr);
       }
 
-      p->last_bus = *val;
+      io_bus_drive(p, *val, addr >= 0x3F00 ? 0x3F : 0xFF, region);
       increment_v(p, region);
       break;
     }
@@ -687,6 +714,8 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
 }
 
 void NesPPU_tick(NesPPU *p, NesRegion region) {
+  io_bus_tick(p);
+
   u16 prerender;
   u16 vblank;
   u16 scanlines;
