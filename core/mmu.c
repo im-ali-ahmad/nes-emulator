@@ -82,9 +82,11 @@ static inline void tick_ppu(GlobalMemory *m) {
 static void clock(GlobalMemory *m) {
   Cartridge_cpu_step(m->cartridge);
 
-  m->apu->dmc.dma_val   = m->cpu->dmcdma_val;
-  m->apu->dmc.dma_ready = m->cpu->dmcdma_ready;
-  m->cpu->dmcdma_ready  = false;
+  if (m->cpu->dmcdma_ready) {
+    m->apu->dmc.dma_val   = m->cpu->dmcdma_val;
+    m->apu->dmc.dma_ready = true;
+    m->cpu->dmcdma_ready  = false;
+  }
 
   NesAPU_tick(m->apu);
 

@@ -357,10 +357,16 @@ static void write_status(NesAPU *apu, u8 val) {
     apu->dmc.dma_pending     = false;
     apu->dmc.dma_active      = false;
     apu->dmc.dma_ready       = false;
+    apu->dmc.dma_delay       = 0;
   } else if (apu->dmc.bytes_remaining == 0) {
     apu->dmc.current_address = apu->dmc.sample_address;
     apu->dmc.bytes_remaining = apu->dmc.sample_length;
-    request_dmc_dma(apu);
+    if (
+      apu->dmc.sample_buffer_empty && !apu->dmc.dma_pending &&
+      !apu->dmc.dma_active && apu->dmc.dma_delay == 0
+    ) {
+      apu->dmc.dma_delay = apu->even_cycle ? 3 : 2;
+    }
   }
 
   apu->dmc.irq_pending = false;
@@ -746,7 +752,7 @@ static void request_dmc_dma(NesAPU *apu) {
 
   if (
     !dmc->enabled || !dmc->sample_buffer_empty || dmc->bytes_remaining == 0 ||
-    dmc->dma_pending || dmc->dma_active
+    dmc->dma_pending || dmc->dma_active || dmc->dma_delay > 0
   ) {
     return;
   }
@@ -754,11 +760,17 @@ static void request_dmc_dma(NesAPU *apu) {
   dmc->dma_addr    = dmc->current_address;
   dmc->dma_pending = true;
   dmc->dma_active  = true;
-  dmc->dma_delay   = 0;
 }
 
 static void clock_dmc_reader(NesAPU *apu) {
   private_NesAPU_DMC *dmc = &apu->dmc;
+
+  if (dmc->dma_delay > 0) {
+    dmc->dma_delay--;
+    if (dmc->dma_delay == 0) {
+      request_dmc_dma(apu);
+    }
+  }
 
   if (dmc->dma_ready) {
     dmc->sample_buffer       = dmc->dma_val;
@@ -819,7 +831,12 @@ static void clock_dmc_output(NesAPU *apu) {
       dmc->silence             = false;
       dmc->shift_register      = dmc->sample_buffer;
       dmc->sample_buffer_empty = true;
-      request_dmc_dma(apu);
+      if (
+        dmc->enabled && dmc->bytes_remaining > 0 && !dmc->dma_pending &&
+        !dmc->dma_active && dmc->dma_delay == 0
+      ) {
+        dmc->dma_delay = 1;
+      }
     }
   }
 }
