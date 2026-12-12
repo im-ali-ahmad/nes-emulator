@@ -30,6 +30,9 @@ typedef struct MainEmulator {
   OnFrameReady *on_frame_ready;
   const u32    *palette;
   f64           FRAME_RATE;
+
+  NesRegion forced_region;
+  bool      forced_region_given : 1;
 } NesEmulator;
 
 NesEmulator *NesEmulator_new(
@@ -54,9 +57,7 @@ void NesEmulator_load_game_data(
   NesEmulator *emulator, NesROM rom, const char **error
 );
 
-int NesEmulator_read_cpu_blargg_result(
-  NesEmulator *emu, char *out_buf, size_t out_size
-);
+void NesEmulator_force_region(NesEmulator *emulator, NesRegion region);
 
 bool NesEmulator_is_jammed(NesEmulator *emulator);
 void NesEmulator_clock(NesEmulator *emulator);

@@ -533,9 +533,30 @@ static void cleanup(NesEmulator *emulator) {
 }
 
 int main(int argc, char **argv) {
-  if (argc != 2) {
-    fprintf(stderr, "Usage: %s <rom.nes>\n", argv[0]);
+  if (argc < 2 || argc > 3) {
+    fprintf(stderr, "Usage: %s <rom.nes> [pal|ntsc|dendy]\n", argv[0]);
     return 1;
+  }
+
+  NesRegion forced_region = NTSC;
+  bool      force_region  = false;
+
+  if (argc == 3) {
+    if (strcmp(argv[2], "pal") == 0) {
+      forced_region = PAL;
+    } else if (strcmp(argv[2], "ntsc") == 0) {
+      forced_region = NTSC;
+    } else if (strcmp(argv[2], "dendy") == 0) {
+      forced_region = DENDY;
+    } else {
+      fprintf(
+        stderr,
+        "Error: Invalid region '%s'. Expected pal, ntsc, or dendy.\n",
+        argv[2]
+      );
+      return 1;
+    }
+    force_region = true;
   }
 
   if (
@@ -566,6 +587,10 @@ int main(int argc, char **argv) {
     fprintf(stderr, "Emulator initialization failed\n");
     cleanup(NULL);
     return 1;
+  }
+
+  if (force_region) {
+    NesEmulator_force_region(emulator, forced_region);
   }
 
   const char *error = NULL;

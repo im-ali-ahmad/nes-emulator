@@ -11,6 +11,14 @@ A C/C++ NES emulator with SDL2.
 - [nes-test-roms/](est-roms) - NES test ROMs
 - [test-results.txt](assets/test-results.txt) - recorded test results
 
+## Running
+
+Run a ROM using its detected region, or provide an optional region override:
+
+```sh
+nes <rom.nes> [pal|ntsc|dendy]
+```
+
 ## License
 
 [MIT](LICENSE)
