@@ -150,9 +150,9 @@
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/10_len_halt_timing.nes                     :: PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/read_joy3/thorough_test.nes                        :: PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/dmc_dma/dma_2007_write.nes                         :: PASSED
+/home/aliahmad/Projects/nes-emulator/test-roms/read_joy3/count_errors_fast.nes                    :: PASSED
+/home/aliahmad/Projects/nes-emulator/test-roms/read_joy3/count_errors.nes                         :: PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/dmc_dma/double_2007_read.nes                       :: FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/read_joy3/count_errors_fast.nes                    :: FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/read_joy3/count_errors.nes                         :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/dmc_dma/dma_4016_read.nes                          :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/dmc_dma/dma_2007_read.nes                          :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/dma_tests/sprdma_and_dmc_dma_512.nes               :: FAILED
