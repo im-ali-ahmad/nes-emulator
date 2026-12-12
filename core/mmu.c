@@ -18,14 +18,14 @@ static void read_cpu(GlobalMemory *m, u16 addr, u8 *val) {
   } else if (addr == 0x4015) {
     *val = (NesAPU_read_status(m->apu) & ~0x20) | (m->cpu->last_bus & 0x20);
   } else if (addr == 0x4016 || addr == 0x4017) {
-    *val = m->cpu->last_bus & 0xE0;
     u8 i = addr - 0x4016;
+    *val = (m->cpu->last_bus & 0xE0) | (m->controllers[i][1] & 1);
     if (m->controllers[i][2]) {
-      *val |= (m->controllers[i][0] & 1);
-    } else {
-      *val |= (m->controllers[i][1] & 1);
+      *val = (m->cpu->last_bus & 0xE0) | (m->controllers[i][0] & 1);
+    } else if (m->cpu->steps - m->last_joy_read_step[i] > 1) {
       m->controllers[i][1] = (m->controllers[i][1] >> 1) | 0x80;
     }
+    m->last_joy_read_step[i] = m->cpu->steps;
   } else if (addr >= 0x4020) {
     Cartridge_read_cpu(m->cartridge, addr, val);
   }

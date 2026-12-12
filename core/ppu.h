@@ -9,6 +9,7 @@ typedef struct NesPPU {
 
   u64 steps;
   u64 last_2007_read_step;
+  u64 first_2007_bus_step;
 
   GlobalMemory *memory;
   ReadMemory    read;

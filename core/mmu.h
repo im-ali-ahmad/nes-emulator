@@ -26,7 +26,8 @@ typedef struct GlobalMemory {
   u8 ppu_ram[0x1000];
   u8 ppu_pal[0x20];
 
-  u8 controllers[2][3];
+  u8  controllers[2][3];
+  u64 last_joy_read_step[2];
 
   f64 audio_accum;
   f64 audio_previous_sample;

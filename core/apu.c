@@ -365,7 +365,7 @@ static void write_status(NesAPU *apu, u8 val) {
       apu->dmc.sample_buffer_empty && !apu->dmc.dma_pending &&
       !apu->dmc.dma_active && apu->dmc.dma_delay == 0
     ) {
-      apu->dmc.dma_delay = apu->even_cycle ? 3 : 2;
+      apu->dmc.dma_delay = apu->even_cycle ? 2 : 1;
     }
   }
 
