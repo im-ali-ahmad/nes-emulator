@@ -1,4 +1,6 @@
 #include "mappers/axrom.cpp"
+#include "mappers/base_mapper.hpp"
+#include "mappers/cnrom.cpp"
 #include "mappers/mmc1.cpp"
 #include "mappers/mmc3.cpp"
 #include "mappers/nrom.cpp"
@@ -20,6 +22,9 @@ struct Mapper *Mapper_new(NesCartridge *cartridge, const char **error) {
 
     case 0x002:
       return (struct Mapper *)(new UNROM(cartridge, cartridge->submapper_id));
+
+    case 0x003:
+      return (struct Mapper *)(new CNROM(cartridge, cartridge->submapper_id));
 
     case 0x004:
       return (struct Mapper *)(new MMC3(cartridge, cartridge->submapper_id));
