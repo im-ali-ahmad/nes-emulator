@@ -49,7 +49,11 @@ typedef struct {
 
 typedef struct {
   u8   value;
+  u8   reload_value;
+  u8   previous_value;
   bool halt : 1;
+  bool new_halt : 1;
+  bool reload_pending : 1;
 } private_NesAPU_LengthCounter;
 
 typedef struct {

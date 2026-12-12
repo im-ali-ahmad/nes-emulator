@@ -37,12 +37,12 @@ static const u8 TRIANGLE_TABLE[32] = {
 };
 
 static const private_NesAPU_FrameEvent FRAME_4_NTSC[] = {
-  {7457,  NES_APU_FRAME_QUARTER                     },
-  {14913, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF},
-  {22371, NES_APU_FRAME_QUARTER                     },
-  {29828, NES_APU_FRAME_IRQ                         },
+  {7457,  NES_APU_FRAME_QUARTER                                         },
+  {14913, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF                    },
+  {22371, NES_APU_FRAME_QUARTER                                         },
+  {29828, NES_APU_FRAME_IRQ                                             },
   {29829, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF | NES_APU_FRAME_IRQ},
-  {29830, NES_APU_FRAME_IRQ                         }
+  {29830, NES_APU_FRAME_IRQ                                             }
 };
 
 static const private_NesAPU_FrameEvent FRAME_5_NTSC[] = {
@@ -57,15 +57,17 @@ static const private_NesAPU_FrameEvent FRAME_4_PAL[] = {
   {8313,  NES_APU_FRAME_QUARTER                                         },
   {16627, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF                    },
   {24939, NES_APU_FRAME_QUARTER                                         },
-  {33253, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF | NES_APU_FRAME_IRQ}
+  {33252, NES_APU_FRAME_IRQ                                             },
+  {33253, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF | NES_APU_FRAME_IRQ},
+  {33254, NES_APU_FRAME_IRQ                                             }
 };
 
 static const private_NesAPU_FrameEvent FRAME_5_PAL[] = {
   {8313,  NES_APU_FRAME_QUARTER                     },
   {16627, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF},
   {24939, NES_APU_FRAME_QUARTER                     },
-  {33253, 0                                         },
-  {41565, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF}
+  {41565, NES_APU_FRAME_QUARTER | NES_APU_FRAME_HALF},
+  {41566, 0                                         }
 };
 
 static void write_status(NesAPU *apu, u8 val);
@@ -84,6 +86,8 @@ static void clock_dmc_timer(NesAPU *apu);
 static void clock_envelope(private_NesAPU_Envelope *envelope);
 static void clock_sweep(private_NesAPU_Pulse *pulse, bool channel1);
 static void clock_length_counter(private_NesAPU_LengthCounter *counter);
+static void load_length_counter(private_NesAPU_LengthCounter *counter, u8 val);
+static void apply_length_counter_writes(NesAPU *apu);
 static void clock_linear_counter(private_NesAPU_Triangle *triangle);
 
 static void clock_dmc_reader(NesAPU *apu);
@@ -147,7 +151,7 @@ static void configure_region(NesAPU *apu, NesRegion region) {
   if (pal) {
     apu->timing.frame_4_step       = FRAME_4_PAL;
     apu->timing.frame_5_step       = FRAME_5_PAL;
-    apu->timing.frame_4_step_count = 4;
+    apu->timing.frame_4_step_count = 6;
     apu->timing.frame_5_step_count = 5;
   } else {
     apu->timing.frame_4_step       = FRAME_4_NTSC;
@@ -252,6 +256,7 @@ void NesAPU_tick(NesAPU *apu) {
   }
 
   clock_frame_counter(apu);
+  apply_length_counter_writes(apu);
 
   if (apu->even_cycle) {
     clock_pulse_timer(&apu->pulse1);
@@ -380,8 +385,8 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
   switch (reg) {
     case 0x00:
       set_envelope(&apu->pulse1.envelope, val);
-      apu->pulse1.duty        = val >> 6;
-      apu->pulse1.length.halt = (val & 0x20) != 0;
+      apu->pulse1.duty            = val >> 6;
+      apu->pulse1.length.new_halt = (val & 0x20) != 0;
       break;
 
     case 0x01:
@@ -401,7 +406,7 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
         (apu->pulse1.timer_period & 0x00FF) | ((u16)(val & 7) << 8);
 
       if (apu->pulse1.enabled) {
-        apu->pulse1.length.value = LENGTH_TABLE[val >> 3];
+        load_length_counter(&apu->pulse1.length, val);
       }
 
       apu->pulse1.sequence       = 0;
@@ -410,8 +415,8 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
 
     case 0x04:
       set_envelope(&apu->pulse2.envelope, val);
-      apu->pulse2.duty        = val >> 6;
-      apu->pulse2.length.halt = (val & 0x20) != 0;
+      apu->pulse2.duty            = val >> 6;
+      apu->pulse2.length.new_halt = (val & 0x20) != 0;
       break;
 
     case 0x05:
@@ -431,7 +436,7 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
         (apu->pulse2.timer_period & 0x00FF) | ((u16)(val & 7) << 8);
 
       if (apu->pulse2.enabled) {
-        apu->pulse2.length.value = LENGTH_TABLE[val >> 3];
+        load_length_counter(&apu->pulse2.length, val);
       }
 
       apu->pulse2.sequence       = 0;
@@ -440,7 +445,7 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
 
     case 0x08:
       apu->triangle.control             = (val & 0x80) != 0;
-      apu->triangle.length.halt         = apu->triangle.control;
+      apu->triangle.length.new_halt     = apu->triangle.control;
       apu->triangle.linear_reload_value = val & 0x7F;
       break;
 
@@ -453,7 +458,7 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
         (apu->triangle.timer_period & 0x00FF) | ((u16)(val & 7) << 8);
 
       if (apu->triangle.enabled) {
-        apu->triangle.length.value = LENGTH_TABLE[val >> 3];
+        load_length_counter(&apu->triangle.length, val);
       }
 
       apu->triangle.reload_flag = true;
@@ -461,7 +466,7 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
 
     case 0x0C:
       set_envelope(&apu->noise.envelope, val);
-      apu->noise.length.halt = (val & 0x20) != 0;
+      apu->noise.length.new_halt = (val & 0x20) != 0;
       break;
 
     case 0x0E:
@@ -471,7 +476,7 @@ static void write_register(NesAPU *apu, u8 reg, u8 val) {
 
     case 0x0F:
       if (apu->noise.enabled) {
-        apu->noise.length.value = LENGTH_TABLE[val >> 3];
+        load_length_counter(&apu->noise.length, val);
       }
 
       apu->noise.envelope.start = true;
@@ -555,11 +560,15 @@ static void clock_frame_counter(NesAPU *apu) {
       fc->irq_pending = true;
     }
 
-    if (i == count - 1) {
+    if (i == count - 1 && (fc->mode == NES_APU_FRAME_4_STEP || flags == 0)) {
       fc->cycle = 0;
     }
 
     break;
+  }
+
+  if (fc->mode == NES_APU_FRAME_5_STEP && fc->cycle > events[count - 1].cycle) {
+    fc->cycle = 0;
   }
 }
 
@@ -602,6 +611,31 @@ static void clock_length_counter(private_NesAPU_LengthCounter *counter) {
   if (!counter->halt && counter->value > 0) {
     counter->value--;
   }
+}
+
+static void load_length_counter(private_NesAPU_LengthCounter *counter, u8 val) {
+  counter->reload_value   = LENGTH_TABLE[val >> 3];
+  counter->previous_value = counter->value;
+  counter->reload_pending = true;
+}
+
+static void apply_length_counter_write(private_NesAPU_LengthCounter *counter) {
+  if (counter->reload_pending) {
+    if (counter->value == counter->previous_value) {
+      counter->value = counter->reload_value;
+    }
+
+    counter->reload_pending = false;
+  }
+
+  counter->halt = counter->new_halt;
+}
+
+static void apply_length_counter_writes(NesAPU *apu) {
+  apply_length_counter_write(&apu->pulse1.length);
+  apply_length_counter_write(&apu->pulse2.length);
+  apply_length_counter_write(&apu->triangle.length);
+  apply_length_counter_write(&apu->noise.length);
 }
 
 static void clock_linear_counter(private_NesAPU_Triangle *triangle) {

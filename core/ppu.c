@@ -32,9 +32,9 @@ enum NESConstants {
 NesPPU *NesPPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write) {
   NesPPU *ppu = (NesPPU *)calloc(1, sizeof(NesPPU));
   if (ppu) {
-    ppu->memory = memory;
-    ppu->read   = read;
-    ppu->write  = write;
+    ppu->memory                = memory;
+    ppu->read                  = read;
+    ppu->write                 = write;
   }
 
   return ppu;
@@ -50,9 +50,9 @@ void NesPPU_reset(NesPPU *ppu) {
   WriteMemory   write  = ppu->write;
 
   memset(ppu, 0, sizeof(NesPPU));
-  ppu->memory = memory;
-  ppu->read   = read;
-  ppu->write  = write;
+  ppu->memory                = memory;
+  ppu->read                  = read;
+  ppu->write                 = write;
 }
 
 static inline u32 io_decay_period(NesRegion region) {
@@ -90,30 +90,29 @@ static inline u8 read(NesPPU *p, u16 addr) {
   return p->last_bus_ppu;
 }
 
-static inline bool rendering(NesPPU *p, NesRegion region) {
-  u16 pre_render;
+static inline u16 pre_render_scanline(NesRegion region) {
+  return region == NTSC ? NTSC_PRERENDER : PAL_PRERENDER;
+}
 
-  switch (region) {
-    case NTSC:
-      pre_render = 261;
-      break;
+static inline bool rendering_enabled(const NesPPU *p) {
+  return (p->mask & 0x18) != 0;
+}
 
-    case PAL:
-      pre_render = 311;
-      break;
+static inline bool rendering_scanline(const NesPPU *p, NesRegion region) {
+  return p->scanline < SCREEN_HEIGHT ||
+         p->scanline == pre_render_scanline(region);
+}
 
-    case DENDY:
-      pre_render = 311;
-      break;
-  }
+static inline bool rendering_active(const NesPPU *p, NesRegion region) {
+  return rendering_enabled(p) && rendering_scanline(p, region);
+}
 
-  return (p->mask & 0x18) &&
-         ((p->scanline < 240) || (p->scanline == pre_render)) &&
-         (p->dot >= 1 && p->dot <= 336);
+static inline bool oam_rendering_period(const NesPPU *p, NesRegion region) {
+  return rendering_active(p, region) && p->dot >= 1 && p->dot <= 320;
 }
 
 static inline void update_nmi(NesPPU *p) {
-  p->nmi_output = p->nmi_occurred && !p->nmi_delay && (p->control & 0x80);
+  p->nmi_output = p->vblank && !p->nmi_delay && (p->control & 0x80);
 }
 
 static inline void increment_x(NesPPU *p) {
@@ -147,7 +146,7 @@ static inline void increment_y(NesPPU *p) {
 }
 
 static inline void increment_v(NesPPU *p, NesRegion region) {
-  if (rendering(p, region)) {
+  if (rendering_active(p, region)) {
     increment_x(p);
     increment_y(p);
   } else {
@@ -161,6 +160,11 @@ void NesPPU_write_register(NesPPU *p, u8 reg, u8 val, NesRegion region) {
 
   switch (reg & 7) {
     case 0:
+      if (p->vblank && !(p->control & 0x80) && (val & 0x80)) {
+        p->nmi_delay = 1;
+      } else if (!(val & 0x80)) {
+        p->nmi_delay = 0;
+      }
       p->control = val;
       p->t       = (p->t & 0xF3FF) | ((val & 0x03) << 10);
       update_nmi(p);
@@ -176,7 +180,7 @@ void NesPPU_write_register(NesPPU *p, u8 reg, u8 val, NesRegion region) {
       break;
 
     case 4:
-      if (rendering(p, region)) {
+      if (oam_rendering_period(p, region)) {
         p->oam_data = val;
         p->oam_bus  = val;
         p->oam_addr += 4;
@@ -227,19 +231,14 @@ static inline u16 sprite_target_scanline(const NesPPU *p, NesRegion region) {
 }
 
 static inline bool rendering_line(const NesPPU *p, NesRegion region) {
-  return p->rendering_enabled &&
-         (p->scanline < SCREEN_HEIGHT ||
-          p->scanline == (region == PAL     ? PAL_PRERENDER
-                          : region == DENDY ? DENDY_PRERENDER
-                                            : NTSC_PRERENDER));
+  return rendering_active(p, region);
 }
 
 static inline bool sprite_in_range(const NesPPU *p, u8 y, NesRegion region) {
-  i32 target = sprite_target_scanline(p, region);
-  i32 row    = target - ((i32)y + 1);
-  i32 height = (p->control & 0x20) ? 16 : 8;
+  u16 row    = (u16)(sprite_target_scanline(p, region) - ((u16)y + 1));
+  u16 height = (p->control & 0x20) ? 16 : 8;
 
-  return row >= 0 && row < height;
+  return row < height;
 }
 
 static inline u8 reverse_bits(u8 value) {
@@ -322,7 +321,7 @@ static inline u16 sprite_pattern_address(
   u8 tile       = p->secondary_oam[slot * 4 + 1];
   u8 attributes = p->secondary_oam[slot * 4 + 2];
 
-  i32 row = (i32)sprite_target_scanline(p, region) - ((i32)y + 1);
+  u8 row = (u8)(sprite_target_scanline(p, region) - ((u16)y + 1));
 
   if (attributes & 0x80) {
     row = ((p->control & 0x20) ? 15 : 7) - row;
@@ -495,9 +494,13 @@ static inline void evaluate_sprites(NesPPU *p, NesRegion region) {
     p->sprite_overflow = true;
 
     p->eval_m = (u8)((p->eval_m + 1) & 3);
+    if (p->eval_m == 0) {
+      p->eval_n++;
+    }
+  } else {
+    p->eval_n++;
+    p->eval_m = (u8)((p->eval_m + 1) & 3);
   }
-
-  p->eval_n++;
 
   if (p->eval_n >= OAM_SPRITES) {
     p->eval_done = true;
@@ -633,6 +636,10 @@ static inline void background_pipeline(NesPPU *p, NesRegion region) {
   ) {
     copy_vertical_scroll(p);
   }
+
+  if (p->dot == 337 || p->dot == 339) {
+    read(p, (u16)(0x2000 | (p->v & 0x0FFF)));
+  }
 }
 
 static inline void sprite_pipeline(NesPPU *p, NesRegion region) {
@@ -650,10 +657,6 @@ static inline void sprite_pipeline(NesPPU *p, NesRegion region) {
 
     return;
   }
-
-  if (p->dot == 337 || p->dot == 339) {
-    read(p, (u16)(0x2000 | (p->v & 0x0FFF)));
-  }
 }
 
 void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
@@ -667,7 +670,9 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
       p->status &= 0x7F;
       p->write_toggle = false;
 
-      if (p->scanline == 241 && p->dot <= 1) {
+      if (
+        p->scanline == (region == DENDY ? DENDY_VBLANK : 241) && p->dot == 0
+      ) {
         p->suppress_vblank = true;
       }
 
@@ -677,7 +682,7 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
       break;
 
     case 4:
-      if (rendering(p, region)) {
+      if (oam_rendering_period(p, region)) {
         *val = p->oam_bus;
       } else {
         *val = p->primary_oam[p->oam_addr];
@@ -755,7 +760,7 @@ void NesPPU_tick(NesPPU *p, NesRegion region) {
     }
   }
 
-  if (p->scanline == vblank && p->dot == 1) {
+  if (p->scanline == vblank && p->dot == 0) {
     if (!p->suppress_vblank) {
       p->vblank = true;
       p->status |= 0x80;
@@ -767,7 +772,7 @@ void NesPPU_tick(NesPPU *p, NesRegion region) {
     update_nmi(p);
   }
 
-  if (p->scanline == prerender && p->dot == 1) {
+  if (p->scanline == prerender && p->dot == 0) {
     p->vblank       = false;
     p->nmi_occurred = false;
     p->nmi_delay    = 0;

@@ -79,7 +79,7 @@ typedef struct NesPPU {
 
   u8 nmi_delay;
 
-  u16 io_bus_decay[8];
+  u32 io_bus_decay[8];
 
   bool eval_copying : 1;
   bool eval_overflow_mode : 1;

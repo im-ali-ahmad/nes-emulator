@@ -39,11 +39,11 @@ typedef struct NesCPU {
 
   u8 last_bus;
 
-  u16 oamdma_addr;
-  u16 oamdma_index;
-  u16 dmcdma_addr;
-  u8  dmcdma_val;
-  u8  oamdma_latch;
+  u16               oamdma_addr;
+  u16               oamdma_index;
+  u16               dmcdma_addr;
+  u8                dmcdma_val;
+  u8                oamdma_latch;
   NesCPUOAMDMAPhase oamdma_phase;
   NesCPUDMCDMAPhase dmcdma_phase;
 
@@ -58,6 +58,7 @@ typedef struct NesCPU {
   bool nmi_line : 1;
   bool nmi_previous : 1;
   bool nmi_edge_detected : 1;
+  bool nmi_edge_deferred : 1;
   bool nmi_pending : 1;
   bool irq_line_sampled : 1;
   bool irq_detector_pending : 1;

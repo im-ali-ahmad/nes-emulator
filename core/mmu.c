@@ -27,9 +27,13 @@ static void write_cpu(GlobalMemory *m, u16 addr, const u8 val) {
   if (addr <= 0x1FFF) {
     m->cpu_ram[addr & 0x7FF] = val;
   } else if (addr <= 0x3FFF) {
+    bool nmi_output = m->ppu->nmi_output;
     NesPPU_write_register(
       m->ppu, (addr - 0x2000) & 7, val, m->cartridge->region
     );
+    if (!nmi_output && m->ppu->nmi_output) {
+      m->cpu->nmi_edge_deferred = true;
+    }
   } else if (addr <= 0x4013) {
     NesAPU_write_register(m->apu, addr - 0x4000, val);
   } else if (addr == 0x4014) {
@@ -53,7 +57,12 @@ static void write_cpu(GlobalMemory *m, u16 addr, const u8 val) {
 }
 
 static inline void tick_ppu(GlobalMemory *m) {
+  bool nmi_output = m->ppu->nmi_output;
   NesPPU_tick(m->ppu, m->cartridge->region);
+  if (!nmi_output && m->ppu->nmi_output) {
+    m->cpu->nmi_edge_deferred = true;
+  }
+  m->cpu->nmi_line = m->ppu->nmi_output;
 
   if (m->ppu->frame_ready) {
     m->ppu->frame_ready = false;
@@ -100,7 +109,6 @@ static void clock(GlobalMemory *m) {
     }
   }
 
-  m->cpu->nmi_line = m->ppu->nmi_output;
   m->cpu->irq_line = Cartridge_irqLine(m->cartridge) ||
                      m->apu->frame_counter.irq_pending ||
                      m->apu->dmc.irq_pending;
@@ -215,7 +223,6 @@ void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart) {
 
     NesCPU_reset(mem->cpu);
     mem->cpu->steps = 0;
-    NesPPU_reset(mem->ppu);
 
     mem->audio_accum           = 0.0;
     mem->audio_previous_sample = 0.0;

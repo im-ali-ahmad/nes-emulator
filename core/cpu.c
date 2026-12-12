@@ -53,7 +53,9 @@ static inline void clock(NesCPU *c) {
 
   if (c->nmi_edge_detected)
     c->nmi_pending = true;
-  c->nmi_edge_detected = c->nmi_line && !c->nmi_previous;
+  c->nmi_edge_detected =
+    (c->nmi_line && !c->nmi_previous) || c->nmi_edge_deferred;
+  c->nmi_edge_deferred = false;
   c->nmi_previous      = c->nmi_line;
 
   c->irq_sampled          = c->irq_detector_pending;
@@ -80,8 +82,8 @@ static inline void begin_dmc_dma(NesCPU *c, bool halt_already_done) {
   c->dmcdma_pending = false;
   c->dmcdma_ready   = false;
   c->dmcdma_active  = true;
-  c->dmcdma_phase   = halt_already_done ? NES_CPU_DMC_DMA_DUMMY
-                                        : NES_CPU_DMC_DMA_HALT;
+  c->dmcdma_phase =
+    halt_already_done ? NES_CPU_DMC_DMA_DUMMY : NES_CPU_DMC_DMA_HALT;
 
   if (c->memory && c->memory->apu) {
     c->memory->apu->dmc.dma_pending = false;
@@ -109,9 +111,8 @@ static void finish_dmc_dma(NesCPU *c, u16 halt_addr, bool halt_already_done) {
 
       case NES_CPU_DMC_DMA_DUMMY:
         raw_read(c, halt_addr);
-        c->dmcdma_phase = (c->bus_cycles & 1)
-                            ? NES_CPU_DMC_DMA_ALIGN
-                            : NES_CPU_DMC_DMA_GET;
+        c->dmcdma_phase =
+          (c->bus_cycles & 1) ? NES_CPU_DMC_DMA_ALIGN : NES_CPU_DMC_DMA_GET;
         break;
 
       case NES_CPU_DMC_DMA_ALIGN:
@@ -121,7 +122,7 @@ static void finish_dmc_dma(NesCPU *c, u16 halt_addr, bool halt_already_done) {
 
       case NES_CPU_DMC_DMA_GET:
         dmc_dma_get(c);
-        c->dmcdma_phase = NES_CPU_DMC_DMA_IDLE;
+        c->dmcdma_phase  = NES_CPU_DMC_DMA_IDLE;
         c->dmcdma_active = false;
         update_halted(c);
         break;
@@ -144,18 +145,16 @@ static void finish_oam_dma(NesCPU *c, u16 halt_addr) {
     finish_dmc_dma(c, halt_addr, true);
   }
 
-  c->oamdma_phase = (c->bus_cycles & 1)
-                      ? NES_CPU_OAM_DMA_ALIGN
-                      : NES_CPU_OAM_DMA_GET;
+  c->oamdma_phase =
+    (c->bus_cycles & 1) ? NES_CPU_OAM_DMA_ALIGN : NES_CPU_OAM_DMA_GET;
 
   while (c->oamdma_phase != NES_CPU_OAM_DMA_IDLE) {
     switch (c->oamdma_phase) {
       case NES_CPU_OAM_DMA_ALIGN:
         if (c->dmcdma_pending) {
           finish_dmc_dma(c, halt_addr, true);
-          c->oamdma_phase = (c->bus_cycles & 1)
-                              ? NES_CPU_OAM_DMA_ALIGN
-                              : NES_CPU_OAM_DMA_GET;
+          c->oamdma_phase =
+            (c->bus_cycles & 1) ? NES_CPU_OAM_DMA_ALIGN : NES_CPU_OAM_DMA_GET;
         } else {
           raw_read(c, halt_addr);
           c->oamdma_phase = NES_CPU_OAM_DMA_GET;
@@ -166,9 +165,8 @@ static void finish_oam_dma(NesCPU *c, u16 halt_addr) {
         if (c->dmcdma_pending) {
           raw_read(c, c->oamdma_addr);
           finish_dmc_dma(c, c->oamdma_addr, true);
-          c->oamdma_phase = (c->bus_cycles & 1)
-                              ? NES_CPU_OAM_DMA_ALIGN
-                              : NES_CPU_OAM_DMA_GET;
+          c->oamdma_phase =
+            (c->bus_cycles & 1) ? NES_CPU_OAM_DMA_ALIGN : NES_CPU_OAM_DMA_GET;
           break;
         }
 
@@ -181,8 +179,7 @@ static void finish_oam_dma(NesCPU *c, u16 halt_addr) {
         c->oamdma_addr++;
         c->oamdma_index++;
         c->oamdma_phase =
-          c->oamdma_index == 256 ? NES_CPU_OAM_DMA_IDLE
-                                  : NES_CPU_OAM_DMA_GET;
+          c->oamdma_index == 256 ? NES_CPU_OAM_DMA_IDLE : NES_CPU_OAM_DMA_GET;
         break;
 
       case NES_CPU_OAM_DMA_HALT:
