@@ -1,7 +1,10 @@
 #include "mappers/axrom.cpp"
 #include "mappers/mmc1.cpp"
+#include "mappers/mmc3.cpp"
 #include "mappers/nrom.cpp"
 #include "mappers/unrom.cpp"
+
+#include <stdio.h>
 
 static class Mapper *cast(struct Mapper *mapper) {
   return reinterpret_cast<class Mapper *>(mapper);
@@ -18,12 +21,22 @@ struct Mapper *Mapper_new(NesCartridge *cartridge, const char **error) {
     case 0x002:
       return (struct Mapper *)(new UNROM(cartridge, cartridge->submapper_id));
 
+    case 0x004:
+      return (struct Mapper *)(new MMC3(cartridge, cartridge->submapper_id));
+
     case 0x007:
       return (struct Mapper *)(new AxROM(cartridge, cartridge->submapper_id));
 
     default:
       if (error) {
-        *error = "Mapper is not supported.";
+        static char error_buffer[64];
+        snprintf(
+          error_buffer,
+          sizeof(error_buffer),
+          "Mapper 0x%03X not supported.",
+          cartridge->mapper_id
+        );
+        *error = error_buffer;
       }
       return NULL;
   }
@@ -43,6 +56,10 @@ void Mapper_read_ppu(struct Mapper *mapper, u16 addr, u8 *val) {
 
 void Mapper_write_ppu(struct Mapper *mapper, u16 addr, u8 val) {
   cast(mapper)->write_ppu(addr, val);
+}
+
+void Mapper_ppu_bus_tick(struct Mapper *mapper, u16 addr) {
+  cast(mapper)->ppu_bus_tick(addr);
 }
 
 bool Mapper_irqLine(struct Mapper *mapper) {

@@ -54,7 +54,12 @@ void NesEmulator_load_game_data(
   NesEmulator *emulator, NesROM rom, const char **error
 );
 
-void NesEmulator_run(NesEmulator *emulator);
+int NesEmulator_read_cpu_blargg_result(
+  NesEmulator *emu, char *out_buf, size_t out_size
+);
+
+bool NesEmulator_is_jammed(NesEmulator *emulator);
+void NesEmulator_clock(NesEmulator *emulator);
 void NesEmulator_dump(NesEmulator *emulator);
 
 #endif

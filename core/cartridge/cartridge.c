@@ -354,6 +354,10 @@ void Cartridge_write_ppu(NesCartridge *c, u16 addr, u8 val) {
   Mapper_write_ppu(c->mapper, addr, val);
 }
 
+void Cartridge_ppu_bus_tick(NesCartridge *c, u16 addr) {
+  Mapper_ppu_bus_tick(c->mapper, addr);
+}
+
 bool Cartridge_irqLine(NesCartridge *c) {
   return Mapper_irqLine(c->mapper);
 }

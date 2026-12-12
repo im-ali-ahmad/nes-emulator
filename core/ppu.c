@@ -82,10 +82,16 @@ io_bus_drive(NesPPU *p, u8 value, u8 mask, NesRegion region) {
 
 static inline void write(NesPPU *p, u16 addr, u8 val) {
   p->last_bus_ppu = val;
+  if (addr < 0x3F00) {
+    p->address_bus = addr & 0x3FFF;
+  }
   p->write(p->memory, addr, val);
 }
 
 static inline u8 read(NesPPU *p, u16 addr) {
+  if (addr < 0x3F00) {
+    p->address_bus = addr & 0x3FFF;
+  }
   p->read(p->memory, addr, &p->last_bus_ppu);
   return p->last_bus_ppu;
 }

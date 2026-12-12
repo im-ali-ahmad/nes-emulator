@@ -126,19 +126,6 @@ void NesEmulator_set_button_state(
     u8 old = emu->memory->controllers[player_2 ? 1 : 0][0];
     emu->memory->controllers[player_2 ? 1 : 0][0] =
       state ? old | button : old & ~button;
-
-    printf("P1: ");
-    for (u8 i = 0; i < 8; i++) {
-      printf("%d", (emu->memory->controllers[0][0] >> (7 - i)) & 1 ? 1 : 0);
-    }
-
-    printf("  ::  P2: ");
-    for (u8 i = 0; i < 8; i++) {
-      printf("%d", (emu->memory->controllers[1][0] >> (7 - i)) & 1 ? 1 : 0);
-    }
-
-    printf("\r");
-    fflush(stdout);
   }
 }
 
@@ -242,6 +229,70 @@ void NesEmulator_load_game_data(
   }
 }
 
+#define BLARGG_RAM_SIZE 0x2000
+#define BLARGG_STATUS_OFFSET 0
+#define BLARGG_SIG0_OFFSET 1
+#define BLARGG_SIG1_OFFSET 2
+#define BLARGG_SIG2_OFFSET 3
+#define BLARGG_TEXT_OFFSET 4
+
+int NesEmulator_read_cpu_blargg_result(
+  NesEmulator *emu, char *out_buf, size_t out_size
+) {
+  if (!out_buf || out_size == 0) {
+    return -1;
+  }
+
+  if (
+    !validate_emulator_full(emu) || !emu->memory || !emu->memory->cartridge ||
+    !emu->memory->cartridge->prg.ram.content
+  ) {
+    snprintf(out_buf, out_size, "INVALID EMULATOR STATE");
+    return -1;
+  }
+
+  const u8 *prg_ram = emu->memory->cartridge->prg.ram.content;
+
+  if (
+    prg_ram[BLARGG_SIG0_OFFSET] != 0xDE ||
+    prg_ram[BLARGG_SIG1_OFFSET] != 0xB0 || prg_ram[BLARGG_SIG2_OFFSET] != 0x61
+  ) {
+    snprintf(out_buf, out_size, "NOT A BLARGG TEST");
+    return -1;
+  }
+
+  u8 status = prg_ram[BLARGG_STATUS_OFFSET];
+
+  if (status == 0x80) {
+    snprintf(out_buf, out_size, "TEST RUNNING...");
+    return status;
+  }
+
+  if (status == 0x81) {
+    snprintf(out_buf, out_size, "TEST REQUIRES RESET (WAIT >= 100MS)");
+    return status;
+  }
+
+  size_t max_copy      = out_size - 1;
+  size_t max_ram_chars = BLARGG_RAM_SIZE - BLARGG_TEXT_OFFSET;
+  if (max_copy > max_ram_chars) {
+    max_copy = max_ram_chars;
+  }
+
+  size_t i = 0;
+  while (i < max_copy && prg_ram[BLARGG_TEXT_OFFSET + i] != '\0') {
+    out_buf[i] = (char)prg_ram[BLARGG_TEXT_OFFSET + i];
+    i++;
+  }
+
+  out_buf[i] = '\0';
+  return (int)status;
+}
+
+bool NesEmulator_is_jammed(NesEmulator *emu) {
+  return !(validate_emulator_full(emu) && !emu->memory->cpu->jammed);
+}
+
 void NesEmulator_dump(NesEmulator *emu) {
   if (emu) {
     if (emu->memory) {
@@ -256,7 +307,7 @@ void NesEmulator_dump(NesEmulator *emu) {
   }
 }
 
-void NesEmulator_run(NesEmulator *emu) {
+void NesEmulator_clock(NesEmulator *emu) {
   if (validate_emulator_full(emu)) {
     GlobalMemory_run(emu->memory);
   }

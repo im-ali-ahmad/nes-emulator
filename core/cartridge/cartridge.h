@@ -35,6 +35,7 @@ void Cartridge_write_cpu(NesCartridge *cartridge, u16 addr, u8 val);
 
 void Cartridge_read_ppu(NesCartridge *cartridge, u16 addr, u8 *val);
 void Cartridge_write_ppu(NesCartridge *cartridge, u16 addr, u8 val);
+void Cartridge_ppu_bus_tick(NesCartridge *cartridge, u16 addr);
 
 bool Cartridge_irqLine(NesCartridge *cartridge);
 void Cartridge_notifyScanline(NesCartridge *cartridge);

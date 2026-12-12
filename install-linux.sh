@@ -83,11 +83,15 @@ INSTALL_EXE() {
   fi
 
   echo "Linking exe..."
-  cc build/*.o -march=native -fPIC $(pkg-config --cflags --libs sdl2) -lnes -o build/nes
+  cc build/*.o -march=native -fPIC $(pkg-config --cflags --libs sdl2) -lnes -lm -o build/nes
 
   echo "Copying exe..."
   sudo mkdir -p /usr/local/bin
   sudo cp build/nes /usr/local/bin/nes -f
+
+  echo ""
+  echo "Compiling nestest..."
+  sudo cc nestest.c core/cpu.c -march=native -o /usr/local/bin/nes-nestest
 
   echo ""
   echo "App installed successfully."

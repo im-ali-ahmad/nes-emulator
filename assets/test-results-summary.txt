@@ -1,5 +1,5 @@
-Passed:  134
-Failed:  10
-Unknown: 26
+Passed:  136
+Failed:  20
+Unknown: 14
 
-ACCURACY: 93.06%
+ACCURACY: 87.18%

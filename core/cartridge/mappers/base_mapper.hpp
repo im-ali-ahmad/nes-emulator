@@ -59,6 +59,7 @@ public:
 
   virtual void read_ppu(u16 addr, u8 *val) = 0;
   virtual void write_ppu(u16 addr, u8 val) = 0;
+  virtual void ppu_bus_tick(u16 addr) { (void)addr; }
 
   virtual bool irqLine()        = 0;
   virtual void notifyScanline() = 0;

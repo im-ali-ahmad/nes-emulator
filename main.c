@@ -6,6 +6,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
 #define SCALE 3
 #define WIDTH 256
 #define HEIGHT 240
@@ -56,6 +60,7 @@ static float audio_buffer[AUDIO_BUFFER_SIZE];
 static atomic_uint audio_read;
 static atomic_uint audio_write;
 static atomic_bool running = true;
+static atomic_bool paused  = false;
 
 static Uint64 emulation_frame_deadline;
 static Uint64 emulation_frame_duration;
@@ -101,6 +106,36 @@ static void on_audio(f64 sample) {
 
   audio_buffer[write & AUDIO_BUFFER_MASK] = (float)sample;
   atomic_store_explicit(&audio_write, write + 1, memory_order_release);
+}
+
+static void play_pause_beep(void) {
+  const float frequency = 660.0f;
+  const float duration  = 0.1f;
+  const float amplitude = 0.18f;
+
+  unsigned samples = (unsigned)(AUDIO_RATE * duration);
+
+  for (unsigned i = 0; i < samples; i++) {
+    float t        = (float)i / AUDIO_RATE;
+    float envelope = 1.0f - (float)i / samples;
+
+    on_audio(amplitude * envelope * sinf(2.0f * (float)M_PI * frequency * t));
+  }
+}
+
+static void play_resume_beep(void) {
+  const float frequency = 880.0f;
+  const float duration  = 0.1f;
+  const float amplitude = 0.18f;
+
+  unsigned samples = (unsigned)(AUDIO_RATE * duration);
+
+  for (unsigned i = 0; i < samples; i++) {
+    float t        = (float)i / AUDIO_RATE;
+    float envelope = 1.0f - (float)i / samples;
+
+    on_audio(amplitude * envelope * sinf(2.0f * (float)M_PI * frequency * t));
+  }
 }
 
 static void audio_callback(void *userdata, Uint8 *stream, int length) {
@@ -163,7 +198,15 @@ static int emulate(void *data) {
   NesEmulator *emulator = data;
 
   while (atomic_load_explicit(&running, memory_order_relaxed)) {
-    NesEmulator_run(emulator);
+    if (atomic_load(&paused)) {
+      continue;
+    }
+
+    NesEmulator_clock(emulator);
+
+    if (NesEmulator_is_jammed(emulator)) {
+      running = false;
+    }
   }
 
   return 0;
@@ -588,6 +631,15 @@ int main(int argc, char **argv) {
         case SDL_KEYDOWN:
           if (!event.key.repeat && event.key.keysym.sym == SDLK_ESCAPE) {
             atomic_store(&running, false);
+          }
+
+          if (!event.key.repeat && event.key.keysym.sym == SDLK_RETURN) {
+            atomic_store(&paused, !paused);
+
+            if (atomic_load(&paused))
+              play_pause_beep();
+            else
+              play_resume_beep();
           }
           break;
 

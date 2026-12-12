@@ -17,6 +17,7 @@ typedef struct NesPPU {
 
   u16 dot;
   u16 scanline;
+  u16 address_bus;
 
   u8 last_bus;
   u8 last_bus_ppu;
