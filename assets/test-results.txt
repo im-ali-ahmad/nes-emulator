@@ -140,6 +140,8 @@
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc3_irq/1_clocking.nes                            :: PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc3_test/rom_singles/1_clocking.nes               :: PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc3_test/rom_singles/5_mmc3.nes                   :: PASSED
+/home/aliahmad/Projects/nes-emulator/test-roms/mmc3_irq/3_a12_clocking.nes                        :: PASSED
+/home/aliahmad/Projects/nes-emulator/test-roms/mmc3_test/rom_singles/3_a12_clocking.nes           :: PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/dmc_dma/double_2007_read.nes                       :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/scanline/scanline.nes                              :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/11_len_reload_timing.nes                   :: FAILED
@@ -150,9 +152,7 @@
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/06_len_timing_mode1.nes                    :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/10_len_halt_timing.nes                     :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc3_irq/5_mmc3_rev_a.nes                          :: FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/mmc3_irq/3_a12_clocking.nes                        :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc3_test/rom_singles/6_mmc3_alt.nes               :: FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/mmc3_test/rom_singles/3_a12_clocking.nes           :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc3_test/rom_singles/4_scanline_timing.nes        :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/chrbanking/0_127.nes                               :: UNKNOWN
 /home/aliahmad/Projects/nes-emulator/test-roms/read_joy3/count_errors_fast.nes                    :: UNKNOWN

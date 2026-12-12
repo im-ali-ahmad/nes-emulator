@@ -92,6 +92,7 @@ static inline u8 read(NesPPU *p, u16 addr) {
   if (addr < 0x3F00) {
     p->address_bus = addr & 0x3FFF;
   }
+
   p->read(p->memory, addr, &p->last_bus_ppu);
   return p->last_bus_ppu;
 }
@@ -215,16 +216,79 @@ void NesPPU_write_register(NesPPU *p, u8 reg, u8 val, NesRegion region) {
         p->t            = (p->t & 0x7F00) | val;
         p->v            = p->t;
         p->write_toggle = false;
-        Cartridge_ppu_bus_tick(p->memory->cartridge, p->v);
+        Cartridge_ppu_bus_tick(p->memory->cartridge, p->v & 0x3FFF);
       }
       break;
 
     case 7:
+      Cartridge_ppu_bus_tick(p->memory->cartridge, p->v & 0x3FFF);
       write(p, p->v & 0x3FFF, val);
       increment_v(p, region);
+      Cartridge_ppu_bus_tick(p->memory->cartridge, p->v & 0x3FFF);
       break;
 
     default:
+      break;
+  }
+}
+
+void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
+  switch (reg & 7) {
+    case 2:
+      *val = (p->status & 0xE0) | (p->last_bus & 0x1F);
+
+      p->vblank       = false;
+      p->nmi_occurred = false;
+      p->nmi_delay    = 0;
+      p->status &= 0x7F;
+      p->write_toggle = false;
+
+      if (
+        p->scanline == (region == DENDY ? DENDY_VBLANK : 241) && p->dot == 0
+      ) {
+        p->suppress_vblank = true;
+      }
+
+      update_nmi(p);
+
+      io_bus_drive(p, *val, 0xE0, region);
+      break;
+
+    case 4:
+      if (oam_rendering_period(p, region)) {
+        *val = p->oam_bus;
+      } else {
+        *val = p->primary_oam[p->oam_addr];
+
+        if ((p->oam_addr & 3) == 2) {
+          *val &= 0xE3;
+        }
+      }
+
+      io_bus_drive(p, *val, 0xFF, region);
+      break;
+
+    case 7: {
+      u16 addr = p->v & 0x3FFF;
+      Cartridge_ppu_bus_tick(p->memory->cartridge, addr);
+
+      if (addr >= 0x3F00) {
+        u8 palette     = read(p, addr);
+        *val           = (palette & 0x3F) | (p->last_bus & 0xC0);
+        p->read_buffer = read(p, (addr - 0x1000) & 0x3FFF);
+      } else {
+        *val           = p->read_buffer;
+        p->read_buffer = read(p, addr);
+      }
+
+      io_bus_drive(p, *val, addr >= 0x3F00 ? 0x3F : 0xFF, region);
+      increment_v(p, region);
+      Cartridge_ppu_bus_tick(p->memory->cartridge, p->v & 0x3FFF);
+      break;
+    }
+
+    default:
+      *val = p->last_bus;
       break;
   }
 }
@@ -663,65 +727,6 @@ static inline void sprite_pipeline(NesPPU *p, NesRegion region) {
     }
 
     return;
-  }
-}
-
-void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
-  switch (reg & 7) {
-    case 2:
-      *val = (p->status & 0xE0) | (p->last_bus & 0x1F);
-
-      p->vblank       = false;
-      p->nmi_occurred = false;
-      p->nmi_delay    = 0;
-      p->status &= 0x7F;
-      p->write_toggle = false;
-
-      if (
-        p->scanline == (region == DENDY ? DENDY_VBLANK : 241) && p->dot == 0
-      ) {
-        p->suppress_vblank = true;
-      }
-
-      update_nmi(p);
-
-      io_bus_drive(p, *val, 0xE0, region);
-      break;
-
-    case 4:
-      if (oam_rendering_period(p, region)) {
-        *val = p->oam_bus;
-      } else {
-        *val = p->primary_oam[p->oam_addr];
-
-        if ((p->oam_addr & 3) == 2) {
-          *val &= 0xE3;
-        }
-      }
-
-      io_bus_drive(p, *val, 0xFF, region);
-      break;
-
-    case 7: {
-      u16 addr = p->v & 0x3FFF;
-
-      if (addr >= 0x3F00) {
-        u8 palette     = read(p, addr);
-        *val           = (palette & 0x3F) | (p->last_bus & 0xC0);
-        p->read_buffer = read(p, (addr - 0x1000) & 0x3FFF);
-      } else {
-        *val           = p->read_buffer;
-        p->read_buffer = read(p, addr);
-      }
-
-      io_bus_drive(p, *val, addr >= 0x3F00 ? 0x3F : 0xFF, region);
-      increment_v(p, region);
-      break;
-    }
-
-    default:
-      *val = p->last_bus;
-      break;
   }
 }
 
