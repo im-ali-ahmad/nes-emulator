@@ -8,7 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 #define NES_WIDTH 256
 #define NES_HEIGHT 240
@@ -471,7 +470,8 @@ static void load_rom_path(const char *path) {
 
   GStatBuf rom_stat;
   if (
-    g_stat(path, &rom_stat) != 0 || !S_ISREG(rom_stat.st_mode) ||
+    !g_file_test(path, G_FILE_TEST_IS_REGULAR) ||
+    g_stat(path, &rom_stat) != 0 ||
     rom_stat.st_size < 16 || rom_stat.st_size > 512LL * 1024LL * 1024LL
   ) {
     set_status(
@@ -668,7 +668,8 @@ static void import_battery(GtkWidget *widget, gpointer data) {
 
     if (
       !expected_size || expected_size > 64u * 1024u * 1024u ||
-      g_stat(filename, &save_stat) != 0 || !S_ISREG(save_stat.st_mode) ||
+      !g_file_test(filename, G_FILE_TEST_IS_REGULAR) ||
+      g_stat(filename, &save_stat) != 0 ||
       save_stat.st_size < 0 ||
       (guint64)save_stat.st_size != (guint64)expected_size
     ) {

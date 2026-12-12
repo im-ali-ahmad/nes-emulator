@@ -64,21 +64,13 @@ Choose **File → Open ROM** or click **Open ROM**, then select a `.nes` file.
 Use **Preferences** to configure video, audio, region, and controls. Region
 overrides take effect the next time a ROM is loaded.
 
-## Default keyboard controls
+## Windows
 
-| Button | Player 1    | Player 2 |
-| ------ | ----------- | -------- |
-| A      | Q           | A        |
-| B      | W           | S        |
-| Select | I           | J        |
-| Start  | O           | K        |
-| Up     | Up arrow    | F        |
-| Down   | Down arrow  | V        |
-| Left   | Left arrow  | C        |
-| Right  | Right arrow | B        |
+Instructions comming soon...
 
-Controls can be remapped in **Preferences → Controls**. Mappings are saved in
-`$XDG_CONFIG_HOME/nes-gtk/keymap.ini` (usually `~/.config/nes-gtk/keymap.ini`).
+## MacOS
+
+Instructions comming soon...
 
 ## Emulator library API
 
@@ -111,13 +103,21 @@ size, then pass a buffer of that size to `NesEmulator_get_save_data` or
 `NesEmulator_load_save_data`. A size of zero indicates that the loaded game has
 no nonvolatile save data.
 
-## Windows
+## Default keyboard controls
 
-Instructions comming soon...
+| Button | Player 1    | Player 2 |
+| ------ | ----------- | -------- |
+| A      | Q           | A        |
+| B      | W           | S        |
+| Select | I           | J        |
+| Start  | O           | K        |
+| Up     | Up arrow    | F        |
+| Down   | Down arrow  | V        |
+| Left   | Left arrow  | C        |
+| Right  | Right arrow | B        |
 
-## MacOS
-
-Instructions comming soon...
+Controls can be remapped in **Preferences → Controls**. Mappings are saved in
+`$XDG_CONFIG_HOME/nes-gtk/keymap.ini` (usually `~/.config/nes-gtk/keymap.ini` on Linux and MacOS, and `%LOCALAPPDATA%\nes-gtk\keymap.ini` in Windows).
 
 ## Keyboard shortcuts
 
