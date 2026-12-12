@@ -1,3 +1,4 @@
+#include "cartridge/cartridge.h"
 #include "mmu.h"
 
 #include <string.h>
@@ -84,13 +85,16 @@ static inline void write(NesPPU *p, u16 addr, u8 val) {
   p->last_bus_ppu = val;
   if (addr < 0x3F00) {
     p->address_bus = addr & 0x3FFF;
+    Cartridge_ppu_bus_tick(p->memory->cartridge, p->address_bus);
   }
+
   p->write(p->memory, addr, val);
 }
 
 static inline u8 read(NesPPU *p, u16 addr) {
   if (addr < 0x3F00) {
     p->address_bus = addr & 0x3FFF;
+    Cartridge_ppu_bus_tick(p->memory->cartridge, p->address_bus);
   }
 
   p->read(p->memory, addr, &p->last_bus_ppu);

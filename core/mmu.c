@@ -1,5 +1,13 @@
 #include "mmu.h"
 
+#include <string.h>
+
+static const u8 powerup_palette[32] = {
+  0x09, 0x01, 0x00, 0x01, 0x00, 0x02, 0x02, 0x0D, 0x08, 0x10, 0x08,
+  0x24, 0x00, 0x00, 0x04, 0x2C, 0x09, 0x01, 0x34, 0x03, 0x00, 0x04,
+  0x00, 0x14, 0x08, 0x3A, 0x00, 0x02, 0x00, 0x20, 0x2C, 0x08,
+};
+
 static void read_cpu(GlobalMemory *m, u16 addr, u8 *val) {
   if (addr <= 0x1FFF) {
     *val = m->cpu_ram[addr & 0x7FF];
@@ -193,6 +201,8 @@ GlobalMemory *GlobalMemory_new(
     mem->audio_rate     = audio_rate;
     mem->on_audio_ready = on_audio_ready;
     mem->on_frame_ready = on_frame_ready;
+
+    memcpy(mem->ppu_pal, powerup_palette, sizeof(powerup_palette));
 
     if (!(mem->cpu && mem->ppu && mem->apu)) {
       goto fail;
