@@ -276,6 +276,15 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
       u16 addr = p->v & 0x3FFF;
       Cartridge_ppu_bus_tick(p->memory->cartridge, addr);
 
+      if (
+        p->last_2007_read_step != 0 && (p->steps - p->last_2007_read_step) <= 3
+      ) {
+        *val = p->last_2007_read_val;
+        io_bus_drive(p, *val, addr >= 0x3F00 ? 0x3F : 0xFF, region);
+        p->last_2007_read_step = p->steps;
+        break;
+      }
+
       if (addr >= 0x3F00) {
         u8 palette     = read(p, addr);
         *val           = (palette & 0x3F) | (p->last_bus & 0xC0);
@@ -284,6 +293,9 @@ void NesPPU_read_register(NesPPU *p, u8 reg, u8 *val, NesRegion region) {
         *val           = p->read_buffer;
         p->read_buffer = read(p, addr);
       }
+
+      p->last_2007_read_val  = *val;
+      p->last_2007_read_step = p->steps;
 
       io_bus_drive(p, *val, addr >= 0x3F00 ? 0x3F : 0xFF, region);
       increment_v(p, region);

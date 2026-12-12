@@ -8,6 +8,7 @@ typedef struct NesPPU {
   u8 secondary_oam[32];
 
   u64 steps;
+  u64 last_2007_read_step;
 
   GlobalMemory *memory;
   ReadMemory    read;
@@ -78,9 +79,10 @@ typedef struct NesPPU {
   u8 sprite_palette;
   u8 sprite_priority;
 
-  u8 nmi_delay;
-
+  u8  nmi_delay;
   u32 io_bus_decay[8];
+
+  u8 last_2007_read_val;
 
   bool eval_copying : 1;
   bool eval_overflow_mode : 1;
