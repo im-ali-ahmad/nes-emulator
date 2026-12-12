@@ -1,4 +1,4 @@
-#include "ppu.h"
+#include "mmu.h"
 
 #include <string.h>
 
@@ -215,6 +215,7 @@ void NesPPU_write_register(NesPPU *p, u8 reg, u8 val, NesRegion region) {
         p->t            = (p->t & 0x7F00) | val;
         p->v            = p->t;
         p->write_toggle = false;
+        Cartridge_ppu_bus_tick(p->memory->cartridge, p->v);
       }
       break;
 

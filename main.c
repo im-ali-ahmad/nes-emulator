@@ -611,12 +611,14 @@ int main(int argc, char **argv) {
     "ROM: %s\n"
     "Region frame rate: %.10f FPS\n"
     "Audio: %d Hz, %d-bit float, mono\n"
-    "Renderer VSync: %s\n",
+    "Renderer VSync: %s\n"
+    "Mapper: %03x\n",
     argv[1],
     emulator->FRAME_RATE,
     AUDIO_RATE,
     32,
-    renderer_vsync ? "Enabled" : "Disabled"
+    renderer_vsync ? "Enabled" : "Disabled",
+    NesEmulator_get_current_mapper(emulator)
   );
 
   SDL_Event event;

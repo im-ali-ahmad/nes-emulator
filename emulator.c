@@ -312,3 +312,11 @@ void NesEmulator_clock(NesEmulator *emu) {
     GlobalMemory_run(emu->memory);
   }
 }
+
+u16 NesEmulator_get_current_mapper(NesEmulator *emulator) {
+  if (validate_emulator_full(emulator)) {
+    return emulator->memory->cartridge->mapper_id;
+  }
+
+  return 0;
+}

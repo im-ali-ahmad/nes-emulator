@@ -8,7 +8,7 @@ class MMC3 : public Mapper {
   static constexpr size_t CHR_BANK_SIZE = 0x0400;
 
   static constexpr size_t MMC6_RAM_SIZE  = 0x0400;
-  static constexpr size_t IRQ_A12_FILTER = 8;
+  static constexpr u8     IRQ_A12_FILTER = 3;
 
   u8 bank_select       = 0;
   u8 bank_registers[8] = {};
@@ -32,7 +32,7 @@ class MMC3 : public Mapper {
 
   bool chr_is_ram;
   bool mmc6;
-  u8 mmc6_ram[MMC6_RAM_SIZE] = {};
+  u8   mmc6_ram[MMC6_RAM_SIZE] = {};
 
   size_t prg_offset(u16 addr) const {
     size_t bank = 0;
@@ -106,10 +106,11 @@ class MMC3 : public Mapper {
   void clock_irq() {
     if (!irq_counter || irq_reload) {
       irq_counter = irq_latch;
-      irq_reload  = false;
     } else {
       --irq_counter;
     }
+
+    irq_reload = false;
 
     if (!irq_counter && irq_enabled)
       irq_pending = true;
@@ -126,12 +127,17 @@ class MMC3 : public Mapper {
     bool   upper  = (offset & 0x0200) != 0;
     u8     enable = upper ? 0x80 : 0x20;
 
-    if (!(bank_select & 0x20) || !(ram_protect & enable))
+    if (!(bank_select & 0x20))
       return;
 
-    read_memory(
-      cart->prg.ram, cart->prg.nvram, offset, MMC6_RAM_SIZE, val
-    );
+    if (!(ram_protect & enable)) {
+      u8 other_enable = upper ? 0x20 : 0x80;
+      if (ram_protect & other_enable)
+        *val = 0x00;
+      return;
+    }
+
+    read_memory(cart->prg.ram, cart->prg.nvram, offset, MMC6_RAM_SIZE, val);
 
     if (!cart->prg.ram.content && !cart->prg.nvram.content)
       *val = mmc6_ram[offset];
@@ -146,9 +152,7 @@ class MMC3 : public Mapper {
       return;
 
     if (cart->prg.ram.content || cart->prg.nvram.content) {
-      write_memory(
-        cart->prg.ram, cart->prg.nvram, offset, MMC6_RAM_SIZE, val
-      );
+      write_memory(cart->prg.ram, cart->prg.nvram, offset, MMC6_RAM_SIZE, val);
     } else {
       mmc6_ram[offset] = val;
     }
@@ -170,8 +174,7 @@ public:
     if (!prg_bank_count)
       prg_bank_count = 1;
 
-    chr_bank_count =
-      (chr_memory_size + CHR_BANK_SIZE - 1) / CHR_BANK_SIZE;
+    chr_bank_count = (chr_memory_size + CHR_BANK_SIZE - 1) / CHR_BANK_SIZE;
 
     if (!chr_bank_count)
       chr_bank_count = 1;
@@ -219,7 +222,8 @@ public:
           break;
 
         case 0xA001:
-          ram_protect = val;
+          if (!mmc6 || (bank_select & 0x20))
+            ram_protect = val;
           break;
 
         case 0xC000:
@@ -300,19 +304,20 @@ public:
     if (next_a12) {
       if (!a12_high && a12_low_cycles >= IRQ_A12_FILTER)
         clock_irq();
+
       a12_low_cycles = 0;
-    } else if (a12_low_cycles < IRQ_A12_FILTER) {
-      ++a12_low_cycles;
     }
 
     a12_high = next_a12;
   }
 
   void notifyScanline() override {}
-
   void latch(u8 val) override {}
 
-  void cpu_step() override {}
+  void cpu_step() override {
+    if (!a12_high && a12_low_cycles < IRQ_A12_FILTER)
+      ++a12_low_cycles;
+  }
 };
 
 #endif

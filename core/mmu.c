@@ -59,7 +59,7 @@ static void write_cpu(GlobalMemory *m, u16 addr, const u8 val) {
 static inline void tick_ppu(GlobalMemory *m) {
   bool nmi_output = m->ppu->nmi_output;
   NesPPU_tick(m->ppu, m->cartridge->region);
-  Cartridge_ppu_bus_tick(m->cartridge, m->ppu->address_bus);
+
   if (!nmi_output && m->ppu->nmi_output) {
     m->cpu->nmi_edge_deferred = true;
   }

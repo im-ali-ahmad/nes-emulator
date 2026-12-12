@@ -62,4 +62,6 @@ bool NesEmulator_is_jammed(NesEmulator *emulator);
 void NesEmulator_clock(NesEmulator *emulator);
 void NesEmulator_dump(NesEmulator *emulator);
 
+u16 NesEmulator_get_current_mapper(NesEmulator *emulator);
+
 #endif
