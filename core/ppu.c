@@ -32,9 +32,9 @@ enum NESConstants {
 NesPPU *NesPPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write) {
   NesPPU *ppu = (NesPPU *)calloc(1, sizeof(NesPPU));
   if (ppu) {
-    ppu->memory                = memory;
-    ppu->read                  = read;
-    ppu->write                 = write;
+    ppu->memory = memory;
+    ppu->read   = read;
+    ppu->write  = write;
   }
 
   return ppu;
@@ -50,9 +50,9 @@ void NesPPU_reset(NesPPU *ppu) {
   WriteMemory   write  = ppu->write;
 
   memset(ppu, 0, sizeof(NesPPU));
-  ppu->memory                = memory;
-  ppu->read                  = read;
-  ppu->write                 = write;
+  ppu->memory = memory;
+  ppu->read   = read;
+  ppu->write  = write;
 }
 
 static inline u32 io_decay_period(NesRegion region) {
@@ -786,6 +786,11 @@ void NesPPU_tick(NesPPU *p, NesRegion region) {
 
   p->rendering_enabled = (p->mask & 0x18) != 0;
 
+  const bool skip_rendering = p->odd_skip_pipe2;
+
+  p->odd_skip_pipe2 = p->odd_skip_pipe1;
+  p->odd_skip_pipe1 = p->rendering_enabled;
+
   if (
     region == PAL && p->rendering_enabled &&
     p->scanline >= PAL_OAM_REFRESH_FIRST &&
@@ -810,11 +815,11 @@ void NesPPU_tick(NesPPU *p, NesRegion region) {
 
   if (
     region == NTSC && p->scanline == prerender && p->dot == 339 &&
-    p->odd_frame && p->rendering_enabled
+    p->odd_frame && skip_rendering
   ) {
     p->dot       = 0;
     p->scanline  = 0;
-    p->odd_frame = false;
+    p->odd_frame = !p->odd_frame;
     return;
   }
 

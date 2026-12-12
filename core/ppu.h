@@ -96,6 +96,9 @@ typedef struct NesPPU {
   bool nmi_output : 1;
   bool nmi_occurred : 1;
   bool frame_ready : 1;
+
+  bool odd_skip_pipe1;
+  bool odd_skip_pipe2;
 } NesPPU;
 
 NesPPU *NesPPU_new(GlobalMemory *memory, ReadMemory read, WriteMemory write);

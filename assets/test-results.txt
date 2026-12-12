@@ -130,9 +130,10 @@
 /home/aliahmad/Projects/nes-emulator/test-roms/instr_misc/rom_singles/03_dummy_reads.nes          :: PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/instr_misc/rom_singles/01_abs_x_wrap.nes           :: PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/instr_misc/rom_singles/02_branch_wrap.nes          :: PASSED
+/home/aliahmad/Projects/nes-emulator/test-roms/ppu_vbl_nmi/ppu_vbl_nmi.nes                        :: PASSED
+/home/aliahmad/Projects/nes-emulator/test-roms/ppu_vbl_nmi/rom_singles/10_even_odd_timing.nes     :: PASSED
 /home/aliahmad/Projects/nes-emulator/test-roms/dmc_dma/double_2007_read.nes                       :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/blargg_ppu/power_up_palette.nes                    :: FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/ppu_vbl_nmi/ppu_vbl_nmi.nes                        :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/scanline/scanline.nes                              :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/11_len_reload_timing.nes                   :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/08_irq_timing.nes                          :: FAILED
@@ -141,7 +142,6 @@
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/05_len_timing_mode0.nes                    :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/06_len_timing_mode1.nes                    :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/pal_apu/10_len_halt_timing.nes                     :: FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/ppu_vbl_nmi/rom_singles/10_even_odd_timing.nes     :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc3_test/rom_singles/2_details.nes                :: UNKNOWN
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc3_irq/6_mmc3_rev_b.nes                          :: UNKNOWN
 /home/aliahmad/Projects/nes-emulator/test-roms/mmc3_irq/5_mmc3_rev_a.nes                          :: UNKNOWN
