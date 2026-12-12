@@ -3,6 +3,7 @@
 #include "core/mmu.h"
 
 #include <stdio.h>
+#include <string.h>
 
 const static u32 COLOR_PALETTE_NTSC[64] = {
   0xFF666666, 0xFF002A88, 0xFF1412A7, 0xFF3B00A4, 0xFF5C007E, 0xFF6E0040,
@@ -59,6 +60,24 @@ static inline bool validate_emulator(NesEmulator *emu) {
 
 static inline bool validate_emulator_full(NesEmulator *emu) {
   return validate_emulator(emu) && emu->memory->cartridge;
+}
+
+static inline void set_error(const char **error, const char *message) {
+  if (error) {
+    *error = message;
+  }
+}
+
+static inline bool save_data_size(NesCartridge *cartridge, size *qty) {
+  size prg_size = cartridge->prg.nvram.qty;
+  size chr_size = cartridge->chr.nvram.qty;
+
+  if (prg_size > SIZE_MAX - chr_size) {
+    return false;
+  }
+
+  *qty = prg_size + chr_size;
+  return true;
 }
 
 static inline void audioready(NesEmulator *emu, f64 sample) {
@@ -142,99 +161,111 @@ bool NesEmulator_get_button_state(
 void NesEmulator_load_game_file(
   NesEmulator *emu, char *filename, const char **error
 ) {
-  if (error) {
-    *error = NULL;
+  set_error(error, NULL);
+
+  if (!validate_emulator(emu) || !filename) {
+    set_error(error, "Invalid emulator or game file path.");
+    return;
   }
 
-  if (validate_emulator(emu)) {
-    FILE *file = fopen(filename, "rb");
+  FILE *file = fopen(filename, "rb");
 
-    if (!file) {
-      *error = "Failed to open game file.";
-      return;
-    }
+  if (!file) {
+    set_error(error, "Failed to open game file.");
+    return;
+  }
 
-    if (fseek(file, 0, SEEK_END) != 0) {
-      *error = "Failed to seek game file.";
-      fclose(file);
-      return;
-    }
-
-    long file_size = ftell(file);
-
-    if (file_size < 0) {
-      *error = "Failed to determine game file size.";
-      fclose(file);
-      return;
-    }
-
-    rewind(file);
-    u8 *data = malloc((size_t)file_size);
-
-    if (!data && file_size > 0) {
-      *error = "Failed to allocate game file buffer.";
-      fclose(file);
-      return;
-    }
-
-    if (fread(data, 1, (size_t)file_size, file) != (size_t)file_size) {
-      *error = "Failed to read game file.";
-      free(data);
-      fclose(file);
-      return;
-    }
-
+  if (fseek(file, 0, SEEK_END) != 0) {
+    set_error(error, "Failed to seek game file.");
     fclose(file);
-    size qty = (size)file_size;
-
-    NesEmulator_load_game_data(emu, (NesROM){data, qty}, error);
+    return;
   }
+
+  long file_size = ftell(file);
+
+  if (file_size < 0) {
+    set_error(error, "Failed to determine game file size.");
+    fclose(file);
+    return;
+  }
+
+  if ((uintmax_t)file_size > SIZE_MAX) {
+    set_error(error, "Game file is too large.");
+    fclose(file);
+    return;
+  }
+
+  if (fseek(file, 0, SEEK_SET) != 0) {
+    set_error(error, "Failed to seek game file.");
+    fclose(file);
+    return;
+  }
+
+  u8 *data = malloc(file_size ? (size_t)file_size : 1);
+
+  if (!data) {
+    set_error(error, "Failed to allocate game file buffer.");
+    fclose(file);
+    return;
+  }
+
+  if (fread(data, 1, (size_t)file_size, file) != (size_t)file_size) {
+    set_error(error, "Failed to read game file.");
+    free(data);
+    fclose(file);
+    return;
+  }
+
+  fclose(file);
+  NesEmulator_load_game_data(emu, (NesROM){data, (size)file_size}, error);
 }
 
 void NesEmulator_load_game_data(
   NesEmulator *emu, NesROM rom, const char **error
 ) {
-  if (error) {
-    *error = NULL;
-  }
+  set_error(error, NULL);
 
-  if (validate_emulator(emu)) {
-    NesCartridge *cartridge =
-      NesCartridge_build((Memory){rom.data, rom.qty}, error);
-
-    if (cartridge) {
-      if (emu->forced_region_given) {
-        cartridge->region = emu->forced_region;
-      }
-
-      GlobalMemory_load_NesCartridge(emu->memory, cartridge);
-
-      switch (cartridge->region) {
-        case NTSC:
-          emu->palette    = COLOR_PALETTE_NTSC;
-          emu->FRAME_RATE = 60.0988138974;
-          break;
-
-        case PAL:
-          emu->palette    = COLOR_PALETTE_PAL;
-          emu->FRAME_RATE = 50.0069789082;
-          break;
-
-        case DENDY:
-          emu->palette    = COLOR_PALETTE_DENDY;
-          emu->FRAME_RATE = 50.0069789082;
-          break;
-      }
-    }
-  }
-
-  if (rom.data) {
+  if (!validate_emulator(emu)) {
+    set_error(error, "Invalid emulator.");
     free(rom.data);
+    return;
   }
+
+  NesCartridge *cartridge =
+    NesCartridge_build((Memory){rom.data, rom.qty}, error);
+
+  if (cartridge) {
+    if (emu->forced_region_given) {
+      cartridge->region = emu->forced_region;
+    }
+
+    GlobalMemory_load_NesCartridge(emu->memory, cartridge);
+
+    switch (cartridge->region) {
+      case NTSC:
+        emu->palette    = COLOR_PALETTE_NTSC;
+        emu->FRAME_RATE = 60.0988138974;
+        break;
+
+      case PAL:
+        emu->palette    = COLOR_PALETTE_PAL;
+        emu->FRAME_RATE = 50.0069789082;
+        break;
+
+      case DENDY:
+        emu->palette    = COLOR_PALETTE_DENDY;
+        emu->FRAME_RATE = 50.0069789082;
+        break;
+    }
+  } else if (error && !*error) {
+    set_error(error, "Failed to load game data.");
+  }
+
+  free(rom.data);
 }
 
 bool NesEmulator_is_jammed(NesEmulator *emu) {
-  return !(validate_emulator_full(emu) && !emu->memory->cpu->jammed);
+  return validate_emulator_full(emu) && emu->memory->cpu->jammed;
 }
 
 void NesEmulator_force_region(NesEmulator *emu, NesRegion region) {
@@ -259,6 +290,107 @@ void NesEmulator_dump(NesEmulator *emu) {
     emu->palette        = NULL;
     free(emu);
   }
+}
+
+bool NesEmulator_soft_reset(NesEmulator *emu) {
+  return validate_emulator_full(emu) && GlobalMemory_soft_reset(emu->memory);
+}
+
+bool NesEmulator_hard_reset(NesEmulator *emu) {
+  return validate_emulator_full(emu) && GlobalMemory_hard_reset(emu->memory);
+}
+
+bool NesEmulator_unload(NesEmulator *emu) {
+  if (!validate_emulator(emu)) {
+    return false;
+  }
+
+  if (!GlobalMemory_unload_NesCartridge(emu->memory)) {
+    return false;
+  }
+
+  emu->palette    = COLOR_PALETTE_NTSC;
+  emu->FRAME_RATE = 0.0;
+  return true;
+}
+
+bool NesEmulator_is_loaded(NesEmulator *emu) {
+  return validate_emulator_full(emu);
+}
+
+f64 NesEmulator_get_frame_rate(NesEmulator *emu) {
+  return validate_emulator_full(emu) ? emu->FRAME_RATE : 0.0;
+}
+
+size NesEmulator_get_save_data_size(NesEmulator *emu) {
+  if (!validate_emulator_full(emu)) {
+    return 0;
+  }
+
+  size qty;
+  return save_data_size(emu->memory->cartridge, &qty) ? qty : 0;
+}
+
+bool NesEmulator_get_save_data(NesEmulator *emu, u8 *data, size qty) {
+  if (!validate_emulator_full(emu)) {
+    return false;
+  }
+
+  NesCartridge *cartridge = emu->memory->cartridge;
+  size          expected;
+
+  if (!save_data_size(cartridge, &expected)) {
+    return false;
+  }
+
+  if (qty != expected || (expected && !data)) {
+    return false;
+  }
+
+  if (cartridge->prg.nvram.qty) {
+    memcpy(data, cartridge->prg.nvram.content, cartridge->prg.nvram.qty);
+  }
+
+  if (cartridge->chr.nvram.qty) {
+    memcpy(
+      data + cartridge->prg.nvram.qty,
+      cartridge->chr.nvram.content,
+      cartridge->chr.nvram.qty
+    );
+  }
+
+  return true;
+}
+
+bool NesEmulator_load_save_data(NesEmulator *emu, const u8 *data, size qty) {
+  if (!validate_emulator_full(emu)) {
+    return false;
+  }
+
+  NesCartridge *cartridge = emu->memory->cartridge;
+  size          expected;
+
+  if (!save_data_size(cartridge, &expected)) {
+    return false;
+  }
+
+  if (qty != expected || (expected && !data)) {
+    return false;
+  }
+
+  if (cartridge->prg.nvram.qty) {
+    memcpy(cartridge->prg.nvram.content, data, cartridge->prg.nvram.qty);
+  }
+
+  if (cartridge->chr.nvram.qty) {
+    memcpy(
+      cartridge->chr.nvram.content,
+      data + cartridge->prg.nvram.qty,
+      cartridge->chr.nvram.qty
+    );
+  }
+
+  return true;
 }
 
 void NesEmulator_clock(NesEmulator *emu) {

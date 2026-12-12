@@ -209,13 +209,14 @@ void NesAPU_change_region(NesAPU *apu, NesRegion region) {
   apu->frame_counter.cycle = 0;
 }
 
-void NesAPU_reset(NesAPU *apu) {
+static void reset_state(NesAPU *apu, bool preserve_phase) {
   if (!apu) {
     return;
   }
 
   GlobalMemory *memory = apu->memory;
   NesRegion     region = apu->region;
+  bool          phase  = apu->even_cycle;
 
   memset(&apu->pulse1, 0, sizeof(apu->pulse1));
   memset(&apu->pulse2, 0, sizeof(apu->pulse2));
@@ -227,7 +228,7 @@ void NesAPU_reset(NesAPU *apu) {
 
   apu->memory           = memory;
   apu->region           = region;
-  apu->even_cycle       = false;
+  apu->even_cycle       = preserve_phase ? phase : false;
   apu->apu_enabled      = true;
   apu->high_pass_input  = 0.0;
   apu->high_pass_output = 0.0;
@@ -248,6 +249,14 @@ void NesAPU_reset(NesAPU *apu) {
 
   apu->noise.timer_period = apu->timing.noise_periods[0];
   apu->dmc.timer_period   = apu->timing.dmc_periods[0] / 2;
+}
+
+void NesAPU_soft_reset(NesAPU *apu) {
+  reset_state(apu, true);
+}
+
+void NesAPU_reset(NesAPU *apu) {
+  reset_state(apu, false);
 }
 
 void NesAPU_tick(NesAPU *apu) {

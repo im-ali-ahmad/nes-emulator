@@ -13,12 +13,13 @@ NesCPU *NesCPU_new(
     cpu->read   = read;
     cpu->write  = write;
     cpu->clock  = clock;
+    NesCPU_power_on(cpu);
   }
 
   return cpu;
 }
 
-void NesCPU_reset(NesCPU *cpu) {
+void NesCPU_power_on(NesCPU *cpu) {
   if (!cpu) {
     return;
   }
@@ -33,6 +34,36 @@ void NesCPU_reset(NesCPU *cpu) {
   cpu->read   = read;
   cpu->write  = write;
   cpu->clock  = clock;
+  cpu->reset_pending = true;
+}
+
+void NesCPU_reset(NesCPU *cpu) {
+  if (!cpu) {
+    return;
+  }
+
+  cpu->reset_pending = true;
+  cpu->jammed        = false;
+  cpu->halted        = false;
+
+  cpu->oamdma_pending = false;
+  cpu->oamdma_active  = false;
+  cpu->oamdma_phase   = NES_CPU_OAM_DMA_IDLE;
+
+  cpu->dmcdma_pending = false;
+  cpu->dmcdma_active  = false;
+  cpu->dmcdma_ready   = false;
+  cpu->dmcdma_phase   = NES_CPU_DMC_DMA_IDLE;
+
+  cpu->nmi_previous      = cpu->nmi_line;
+  cpu->nmi_edge_detected = false;
+  cpu->nmi_edge_deferred = false;
+  cpu->nmi_pending       = false;
+
+  cpu->irq_line_sampled     = false;
+  cpu->irq_detector_pending = false;
+  cpu->irq_sampled          = false;
+  cpu->interrupt_pending    = false;
 }
 
 typedef enum NesCPUFlag {
@@ -237,6 +268,7 @@ static void set_flag(NesCPU *c, const Flag f, const bool condition) {
 static void reset(NesCPU *c) {
   read(c, c->pc);
   read(c, c->pc);
+  set_flag(c, B, false);
   set_flag(c, U, true);
   set_flag(c, I, true);
   dummy_push(c);
@@ -286,13 +318,14 @@ static void interrupt(NesCPU *c) {
 static void execute_opcode(NesCPU *cpu, const u8 byte, bool irq_disabled);
 
 void NesCPU_execute(NesCPU *c) {
-  if (c->jammed) {
-    read(c, c->pc);
+  if (c->reset_pending) {
+    c->reset_pending = false;
+    reset(c);
     return;
   }
 
-  if (c->steps == 0) {
-    reset(c);
+  if (c->jammed) {
+    read(c, c->pc);
     return;
   }
 

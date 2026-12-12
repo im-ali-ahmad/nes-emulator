@@ -65,11 +65,13 @@ typedef struct NesCPU {
   bool irq_sampled : 1;
   bool irq_line : 1;
   bool interrupt_pending : 1;
+  bool reset_pending : 1;
 } NesCPU;
 
 NesCPU *NesCPU_new(
   GlobalMemory *memory, ReadMemory read, WriteMemory write, ClockMemory clock
 );
+void NesCPU_power_on(NesCPU *cpu);
 void NesCPU_reset(NesCPU *cpu);
 void NesCPU_execute(NesCPU *cpu);
 

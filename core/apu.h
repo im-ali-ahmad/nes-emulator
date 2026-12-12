@@ -153,6 +153,7 @@ typedef struct NesAPU {
 
 NesAPU *NesAPU_new(GlobalMemory *memory);
 void    NesAPU_change_region(NesAPU *apu, NesRegion region);
+void    NesAPU_soft_reset(NesAPU *apu);
 void    NesAPU_reset(NesAPU *apu);
 void    NesAPU_tick(NesAPU *apu);
 u8      NesAPU_read_status(NesAPU *apu);

@@ -268,6 +268,7 @@ NesCartridge *NesCartridge_build(Memory rom_data, const char **error) {
   cart->submapper_id = submapper_id;
 
   cart->mirror = mirror;
+  cart->initial_mirror = mirror;
   cart->region = region;
 
   offset = HEADER_SIZE;
@@ -336,6 +337,25 @@ void NesCartridge_dump(NesCartridge *cartridge) {
   }
 
   free(cartridge);
+}
+
+bool NesCartridge_reset_mapper(NesCartridge *cartridge) {
+  if (!cartridge || !cartridge->mapper) {
+    return false;
+  }
+
+  NesMirroring current_mirror = cartridge->mirror;
+  cartridge->mirror = cartridge->initial_mirror;
+
+  struct Mapper *mapper = Mapper_new(cartridge, NULL);
+  if (!mapper) {
+    cartridge->mirror = current_mirror;
+    return false;
+  }
+
+  Mapper_dump(cartridge->mapper);
+  cartridge->mapper = mapper;
+  return true;
 }
 
 void Cartridge_read_cpu(NesCartridge *c, u16 addr, u8 *val) {

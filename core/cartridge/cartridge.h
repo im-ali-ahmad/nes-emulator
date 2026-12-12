@@ -15,6 +15,7 @@ typedef struct NesCartridge {
   Memory            trainer;
 
   NesMirroring mirror;
+  NesMirroring initial_mirror;
   NesRegion    region;
 
   struct Mapper *mapper;
@@ -29,6 +30,7 @@ typedef struct NesCartridge {
 
 NesCartridge *NesCartridge_build(Memory rom_data, const char **error);
 void          NesCartridge_dump(NesCartridge *cartridge);
+bool          NesCartridge_reset_mapper(NesCartridge *cartridge);
 
 void Cartridge_read_cpu(NesCartridge *cartridge, u16 addr, u8 *val);
 void Cartridge_write_cpu(NesCartridge *cartridge, u16 addr, u8 val);

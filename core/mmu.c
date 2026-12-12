@@ -232,10 +232,16 @@ void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart) {
 
     mem->cartridge = cart;
     NesAPU_change_region(mem->apu, cart->region);
+    memset(mem->cpu_ram, 0, sizeof(mem->cpu_ram));
+    memset(mem->ppu_ram, 0, sizeof(mem->ppu_ram));
+    memcpy(mem->ppu_pal, powerup_palette, sizeof(powerup_palette));
+    memset(mem->controllers, 0, sizeof(mem->controllers));
+    memset(mem->last_joy_read_step, 0, sizeof(mem->last_joy_read_step));
+
+    NesPPU_reset(mem->ppu);
     NesAPU_reset(mem->apu);
 
-    NesCPU_reset(mem->cpu);
-    mem->cpu->steps = 0;
+    NesCPU_power_on(mem->cpu);
 
     mem->audio_accum           = 0.0;
     mem->audio_previous_sample = 0.0;
@@ -258,6 +264,81 @@ void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart) {
 
     mem->steps_per_sample = cpu_speed / (f64)mem->audio_rate;
   }
+}
+
+bool GlobalMemory_soft_reset(GlobalMemory *mem) {
+  if (!validate_memory(mem) || !mem->cartridge) {
+    return false;
+  }
+
+  NesCPU_reset(mem->cpu);
+  NesAPU_soft_reset(mem->apu);
+  return true;
+}
+
+bool GlobalMemory_hard_reset(GlobalMemory *mem) {
+  if (
+    !validate_memory(mem) || !mem->cartridge ||
+    !NesCartridge_reset_mapper(mem->cartridge)
+  ) {
+    return false;
+  }
+
+  memset(mem->cpu_ram, 0, sizeof(mem->cpu_ram));
+  memset(mem->ppu_ram, 0, sizeof(mem->ppu_ram));
+  memcpy(mem->ppu_pal, powerup_palette, sizeof(powerup_palette));
+  memset(mem->controllers, 0, sizeof(mem->controllers));
+  memset(mem->last_joy_read_step, 0, sizeof(mem->last_joy_read_step));
+  if (mem->cartridge->prg.ram.content) {
+    memset(
+      mem->cartridge->prg.ram.content,
+      0,
+      mem->cartridge->prg.ram.qty
+    );
+  }
+  if (mem->cartridge->chr.ram.content) {
+    memset(
+      mem->cartridge->chr.ram.content,
+      0,
+      mem->cartridge->chr.ram.qty
+    );
+  }
+
+  NesCPU_power_on(mem->cpu);
+  NesPPU_reset(mem->ppu);
+  NesAPU_reset(mem->apu);
+
+  mem->audio_accum           = 0.0;
+  mem->audio_previous_sample = 0.0;
+  mem->ppu_bursts            = 0;
+  return true;
+}
+
+bool GlobalMemory_unload_NesCartridge(GlobalMemory *mem) {
+  if (!validate_memory(mem)) {
+    return false;
+  }
+
+  if (mem->cartridge) {
+    NesCartridge_dump(mem->cartridge);
+    mem->cartridge = NULL;
+  }
+
+  memset(mem->cpu_ram, 0, sizeof(mem->cpu_ram));
+  memset(mem->ppu_ram, 0, sizeof(mem->ppu_ram));
+  memcpy(mem->ppu_pal, powerup_palette, sizeof(powerup_palette));
+  memset(mem->controllers, 0, sizeof(mem->controllers));
+  memset(mem->last_joy_read_step, 0, sizeof(mem->last_joy_read_step));
+
+  NesCPU_power_on(mem->cpu);
+  NesPPU_reset(mem->ppu);
+  NesAPU_reset(mem->apu);
+
+  mem->audio_accum           = 0.0;
+  mem->audio_previous_sample = 0.0;
+  mem->steps_per_sample      = 0.0;
+  mem->ppu_bursts            = 0;
+  return true;
 }
 
 void GlobalMemory_dump(GlobalMemory *mem) {

@@ -44,6 +44,9 @@ GlobalMemory *GlobalMemory_new(
 );
 
 void GlobalMemory_load_NesCartridge(GlobalMemory *mem, NesCartridge *cart);
+bool GlobalMemory_soft_reset(GlobalMemory *mem);
+bool GlobalMemory_hard_reset(GlobalMemory *mem);
+bool GlobalMemory_unload_NesCartridge(GlobalMemory *mem);
 void GlobalMemory_dump(GlobalMemory *mem);
 void GlobalMemory_run(GlobalMemory *mem);
 

@@ -41,14 +41,6 @@ NesEmulator *NesEmulator_new(
   OnFrameReady *on_frame_ready
 );
 
-void NesEmulator_set_button_state(
-  NesEmulator *emulator, bool player_2, NesButton button, bool state
-);
-
-bool NesEmulator_get_button_state(
-  NesEmulator *emulator, bool player_2, NesButton button
-);
-
 void NesEmulator_load_game_file(
   NesEmulator *emulator, char *filename, const char **error
 );
@@ -57,12 +49,33 @@ void NesEmulator_load_game_data(
   NesEmulator *emulator, NesROM rom, const char **error
 );
 
+bool NesEmulator_soft_reset(NesEmulator *emulator);
+bool NesEmulator_hard_reset(NesEmulator *emulator);
+bool NesEmulator_unload(NesEmulator *emulator);
+void NesEmulator_dump(NesEmulator *emulator);
+
+bool NesEmulator_is_loaded(NesEmulator *emulator);
+f64  NesEmulator_get_frame_rate(NesEmulator *emulator);
+
+size NesEmulator_get_save_data_size(NesEmulator *emulator);
+bool NesEmulator_get_save_data(NesEmulator *emulator, u8 *data, size qty);
+
+bool NesEmulator_load_save_data(
+  NesEmulator *emulator, const u8 *data, size qty
+);
+
+void NesEmulator_set_button_state(
+  NesEmulator *emulator, bool player_2, NesButton button, bool state
+);
+
+bool NesEmulator_get_button_state(
+  NesEmulator *emulator, bool player_2, NesButton button
+);
+
 void NesEmulator_force_region(NesEmulator *emulator, NesRegion region);
 
 bool NesEmulator_is_jammed(NesEmulator *emulator);
 void NesEmulator_clock(NesEmulator *emulator);
-void NesEmulator_dump(NesEmulator *emulator);
-
-u16 NesEmulator_get_current_mapper(NesEmulator *emulator);
+u16  NesEmulator_get_current_mapper(NesEmulator *emulator);
 
 #endif
