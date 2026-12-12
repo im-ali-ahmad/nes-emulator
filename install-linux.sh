@@ -48,42 +48,13 @@ INSTALL_EXE() {
   echo "INSTALLING NES-EMULATOR EXECUTEABLE"
   echo "==================================="
 
-  i=0
-
-  for file in $EXE_FILES; do
-    echo "Compiling $file..."
-
-    ext="${file##*.}"
-    compiler=""
-    std=""
-
-    case $ext in
-      "c")
-        compiler="cc"
-        std="c23"
-        ;;
-      "cpp")
-        compiler="c++"
-        std="c++23"
-        ;;
-    esac
-
-    if [[ $compiler == "" ]]; then
-      echo "Incompatible files found. $file"
-      exit 1
-    fi
-
-    $compiler -std=$std -O3 -march=native -c $file -o build/$i.o -fPIC
-    i=$((i + 1))
-  done
-
   if [[ ! -e /usr/local/lib/libnes.so ]]; then
     echo "Emulator library is not installed. Install it first."
     exit 1
   fi
 
   echo "Linking exe..."
-  cc build/*.o -march=native -fPIC $(pkg-config --cflags --libs sdl2) -lnes -lm -o build/nes
+  cc main.c -march=native -fPIC $(pkg-config --cflags --libs sdl2 --libs gtk+-3.0) -lnes -lm -o build/nes
 
   echo "Copying exe..."
   sudo mkdir -p /usr/local/bin
