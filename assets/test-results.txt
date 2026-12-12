@@ -158,6 +158,6 @@
 /home/aliahmad/Projects/nes-emulator/test-roms/dmc_dma/dma_2007_read.nes                          :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/dma_tests/sprdma_and_dmc_dma_512.nes               :: FAILED
 /home/aliahmad/Projects/nes-emulator/test-roms/dma_tests/sprdma_and_dmc_dma.nes                   :: FAILED
-/home/aliahmad/Projects/nes-emulator/test-roms/mmc5test/mmc5test.nes                              :: UNKNOWN
-/home/aliahmad/Projects/nes-emulator/test-roms/exram/mmc5exram.nes                                :: UNKNOWN
-/home/aliahmad/Projects/nes-emulator/test-roms/scanline/scanline.nes                              :: UNKNOWN
+/home/aliahmad/Projects/nes-emulator/test-roms/mmc5test/mmc5test.nes                              :: FAILED
+/home/aliahmad/Projects/nes-emulator/test-roms/exram/mmc5exram.nes                                :: FAILED
+/home/aliahmad/Projects/nes-emulator/test-roms/scanline/scanline.nes                              :: FAILED
